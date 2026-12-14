@@ -277,9 +277,46 @@ test("atención exclusiva: avisos por agente, toma, conflictos, liberación y pr
     ]),
     /PROPUESTA_ACCESO/,
   );
-  await como(admin);
+  await como(b);
   await db.query(
-    "select public.gestionar_oportunidad($1,2,$2,'reasignar',$3)",
+    "select public.gestionar_oportunidad($1,2,$2,'reprogramar',$3)",
+    [
+      caso,
+      randomUUID(),
+      {
+        plazo: new Date(Date.now() + 86_400_000).toISOString(),
+        resumen: "Visita programada antes de la promoción",
+      },
+    ],
+  );
+  await como(admin);
+  const casoAntesDelCambio = (
+    await db.query("select * from public.oportunidades where id=$1", [caso])
+  ).rows[0];
+  const cambiarRol = (version, rol) =>
+    db.query("select public.gestionar_cuenta($1,$2,'editar',$3)", [
+      b,
+      version,
+      { nombre: "Cuenta de prueba", rol, motivo: "Cambio de puesto" },
+    ]);
+  await assert.rejects(cambiarRol(1, "agente"), /CUENTA_AGENDA_PENDIENTE/);
+  await cambiarRol(1, "administrador");
+  await assert.rejects(
+    db.query("select public.gestionar_cuenta($1,2,'desactivar',$2)", [
+      b,
+      { motivo: "Retirar acceso" },
+    ]),
+    /CUENTA_(AGENDA|TRABAJO)_PENDIENTE/,
+  );
+  await como(b);
+  assert.deepEqual(
+    (await db.query("select * from public.oportunidades where id=$1", [caso]))
+      .rows[0],
+    casoAntesDelCambio,
+  );
+  assert.equal((await contexto()).vendedor_id, b);
+  await db.query(
+    "select public.gestionar_oportunidad($1,3,$2,'reasignar',$3)",
     [
       caso,
       randomUUID(),
@@ -290,6 +327,15 @@ test("atención exclusiva: avisos por agente, toma, conflictos, liberación y pr
     ],
   );
   assert.equal((await contexto()).vendedor_id, a);
+  assert.deepEqual(
+    (await db.query(
+      "select vendedor_id from public.actividades_agenda where oportunidad_id=$1 and estado='programada'",
+      [caso],
+    )).rows,
+    [{ vendedor_id: a }],
+  );
+  await como(admin);
+  await cambiarRol(2, "vendedor");
   await como(inactivo);
   await assert.rejects(tomar(5), /COMERCIAL_ACCESO/);
   await como(admin);

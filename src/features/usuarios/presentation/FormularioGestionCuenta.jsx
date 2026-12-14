@@ -105,6 +105,12 @@ export function FormularioGestionCuenta({
                   Administrador otorga acceso a todas las carteras y a la
                   gestión de cuentas.
                 </small>
+                  {cuenta.rol === "vendedor" && (
+                    <small className="d-block">
+                      Al pasar a Administrador, conserva sus oportunidades
+                      asignadas y puede reasignarlas desde Cotizaciones.
+                    </small>
+                  )}
               </div>
             </div>
           )}
