@@ -73,6 +73,18 @@ test("agenda de prospecto sin cotización: búsqueda, reserva, reprogramación, 
   await db.query('select public.tomar_prospecto_039($1,2,true)',[registro]);
   await guardar(otro,0,randomUUID(),'crear',datos);
   await como(admin);
+  const antes = (await db.query('select * from public.actividades_agenda where id=$1',[otro])).rows[0];
+  await assert.rejects(guardar(otro,1,randomUUID(),'iniciar',{}),/AGENDA_ACCESO/);
+  await db.query("select public.gestionar_cuenta($1,1,'editar',$2)", [
+    a, { nombre: "Vendedor promovido", rol: "administrador", motivo: "Cambio de puesto" },
+  ]);
+  await como(a);
+  assert.deepEqual((await db.query('select * from public.actividades_agenda where id=$1',[otro])).rows[0], antes);
+  await guardar(otro,1,randomUUID(),'iniciar',{});
+  const enCurso = (await db.query('select * from public.actividades_agenda where id=$1',[otro])).rows[0];
+  assert.equal(enCurso.estado, 'en_curso');
+  assert.equal(enCurso.vendedor_id, a);
+  await como(admin);
   await db.query("select public.eliminar_prospecto_034($1,1,'Contacto de prueba')",[registro]);
   assert.equal((await db.query('select estado from public.actividades_agenda where id=$1',[otro])).rows[0].estado,'cancelada');
   assert.equal((await buscar('MARIO')).length,0);

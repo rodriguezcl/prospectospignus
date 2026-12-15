@@ -463,6 +463,7 @@ export function TimelineDia({
   dia,
   ahora,
   vendedor,
+  usuarioId,
   seleccionar,
   historial,
 }) {
@@ -606,7 +607,8 @@ export function TimelineDia({
                     )}
                   </div>
                   <div className="acciones-registro pie-acciones">
-                    {vendedor && n.actividad.estado === "programada" && (
+                    {(vendedor || (usuarioId && usuarioId === n.actividad.vendedor_id)) &&
+                      n.actividad.estado === "programada" && (
                       <>
                         <button
                           className="btn btn-primary btn-sm"
@@ -614,7 +616,7 @@ export function TimelineDia({
                         >
                           Iniciar
                         </button>
-                        {n.actividad.origen === "manual" && (
+                        {vendedor && n.actividad.origen === "manual" && (
                           <button
                             className="btn btn-outline-primary btn-sm"
                             title="Editar o reprogramar actividad"
@@ -626,7 +628,7 @@ export function TimelineDia({
                         )}
                       </>
                     )}
-                    {vendedor &&
+                    {(vendedor || (usuarioId && usuarioId === n.actividad.vendedor_id)) &&
                       ["programada", "en_curso"].includes(
                         n.actividad.estado,
                       ) && (
@@ -811,7 +813,8 @@ function AgendaAutorizada({ gestion, perfil }) {
         if (vigente) {
           setEquipo(r);
           setErrorEquipo("");
-          if (!esVendedor) setVendedor((v) => v || r[0]?.id || "");
+          if (!esVendedor)
+            setVendedor((v) => v || r.find((p) => p.id === perfil.id)?.id || r[0]?.id || "");
         }
       })
       .catch((e) => {
@@ -820,7 +823,7 @@ function AgendaAutorizada({ gestion, perfil }) {
     return () => {
       vigente = false;
     };
-  }, [gestion, esVendedor, revision]);
+  }, [gestion, esVendedor, perfil.id, revision]);
   useEffect(() => {
     if (!enlace) return;
     let vigente = true;
@@ -1078,6 +1081,7 @@ function AgendaAutorizada({ gestion, perfil }) {
               dia={dia}
               ahora={ahora}
               vendedor={esVendedor}
+              usuarioId={perfil.id}
               seleccionar={seleccionar}
               historial={(a) => {
                 setSeleccion(null);
