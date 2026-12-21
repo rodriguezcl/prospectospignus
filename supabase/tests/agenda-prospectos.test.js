@@ -4,16 +4,16 @@ import { readFile, readdir } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { PGlite } from "@electric-sql/pglite";
 
-test("agenda de prospecto sin cotización: búsqueda, reserva, reprogramación, permisos e historial", async (t) => {
+const carpeta = new URL("../migrations/", import.meta.url);
+async function prepararBase(t, hasta = Infinity) {
   const db = new PGlite();
   t.after(() => db.close());
   await db.exec(`create role anon; create role authenticated; create role service_role bypassrls;
  create schema auth; grant usage on schema auth to authenticated;
  create table auth.users(id uuid primary key,email text,raw_app_meta_data jsonb default '{}');
  create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;`);
-  const carpeta = new URL("../migrations/", import.meta.url);
   for (const f of (await readdir(carpeta))
-    .filter((f) => f.endsWith(".sql"))
+    .filter((f) => f.endsWith(".sql") && Number(f.slice(8, 12)) <= hasta)
     .sort())
     await db.exec(await readFile(new URL(f, carpeta), "utf8"));
   const [admin, a, b, agente, inactivo, registro, otro, caso] = Array.from(
@@ -45,6 +45,40 @@ test("agenda de prospecto sin cotización: búsqueda, reserva, reprogramación, 
     await db.query("select set_config('request.jwt.claim.sub',$1,false)", [id]);
   };
 
+  return { db, como, admin, a, b, agente, inactivo, registro, otro, caso };
+}
+
+test("048 recupera visitas de 047 sin pisar liberaciones o elegir entre dos vendedores", async (t) => {
+  const {db, como, admin, a, b, registro, otro, caso} = await prepararBase(t, 47);
+  const agendar = (contacto, vendedor, dias) =>
+    db.query("select public.agendar_visita_tecnica_047($1,$2,$3,$4)", [
+      randomUUID(), contacto, vendedor, { inicio_previsto: new Date(Date.now()+dias*86400000).toISOString() },
+    ]);
+  await como(admin);
+  for (const contacto of [registro, otro, caso]) {
+    await db.query("select public.guardar_registro_inicial_032($1,0,$2)", [
+      contacto, { nombre: "Cliente " + contacto, origen: "whatsapp" },
+    ]);
+    await agendar(contacto, a, 3);
+  }
+  await agendar(caso, b, 4);
+  await como(b);
+  await db.query("select public.tomar_prospecto_039($1,1,false)", [otro]);
+  await db.query("select public.tomar_prospecto_039($1,2,true)", [otro]);
+  await db.exec("reset role");
+  await db.exec(await readFile(new URL("202612210048_atencion_y_aviso_visita_tecnica.sql", carpeta), "utf8"));
+  await como(admin);
+  for (const contacto of [registro, otro, caso]) {
+    const estado = (await db.query("select public.atencion_prospecto_039($1) r", [contacto])).rows[0].r;
+    assert.equal(estado.vendedor_id, contacto === registro ? a : null);
+    assert.equal(estado.visitas_tecnicas.length, contacto === caso ? 2 : 1);
+  }
+  await como(a);
+  assert.equal((await db.query("select * from public.recordatorios_agenda()")).rows.length, 3);
+});
+
+test("agenda de prospecto sin cotización: búsqueda, reserva, reprogramación, permisos e historial", async (t) => {
+  const { db, como, admin, a, b, agente, inactivo, registro, otro, caso } = await prepararBase(t);
   await como(a);
   await db.query('select public.guardar_registro_inicial_032($1,0,$2)',[registro,{nombre:'MARIO PRUEBA',telefono:'+54 9 3513 00-0000',origen:'whatsapp'}]);
   const buscar=async texto=>(await db.query('select * from public.buscar_prospectos_agenda_040($1)',[texto])).rows;
@@ -54,7 +88,15 @@ test("agenda de prospecto sin cotización: búsqueda, reserva, reprogramación, 
   const datos={tipo:'visita',titulo:'Visita comercial a Mario',estado:'programada',registro_id:registro,inicio_previsto:inicio};
   const operacion=randomUUID();
   const guardar=(id,version,op,accion,d)=>db.query('select public.gestionar_actividad_040($1,$2,$3,$4,$5)',[id,version,op,accion,d]);
-  await t.test("solo administración asigna visitas técnicas sin tomar la atención", async () => {
+  await t.test("solo administración asigna visitas técnicas y reserva al vendedor elegido", async () => {
+    const registro = randomUUID();
+    await como(agente);
+    await db.query("select public.guardar_registro_inicial_032($1,0,$2)", [
+      registro, { nombre: "Prospecto de visita", telefono: "3512225555", origen: "whatsapp" },
+    ]);
+    const atencion = async () => (await db.query(
+      "select public.atencion_prospecto_039($1) r", [registro],
+    )).rows[0].r;
     const id = randomUUID();
     const visita = {
       inicio_previsto: new Date(Date.now() + 900000).toISOString(),
@@ -76,6 +118,13 @@ test("agenda de prospecto sin cotización: búsqueda, reserva, reprogramación, 
       await assert.rejects(agendar(b, { ...visita, inicio_previsto: fecha }), /AGENDA_FECHA/);
     assert.equal((await agendar(b)).rows[0].id, id);
     await agendar(b);
+    assert.equal((await atencion()).vendedor_id, b);
+    assert.equal((await atencion()).version, 2);
+    assert.deepEqual((await atencion()).visitas_tecnicas, [("vendedor" + b).toUpperCase()]);
+    assert.deepEqual((await db.query(
+      "select actor_id,vendedor_nuevo from public.eventos_atencion_prospectos where registro_id=$1",
+      [registro],
+    )).rows, [{actor_id: admin, vendedor_nuevo: b}]);
     await assert.rejects(agendar(admin), /AGENDA_CONFLICTO/);
     await assert.rejects(agendar(admin, visita, randomUUID()), /VISITA_DUPLICADA/);
     const actividad = async () => (await db.query(
@@ -95,14 +144,21 @@ test("agenda de prospecto sin cotización: búsqueda, reserva, reprogramación, 
     await assert.rejects(guardar(id,1,randomUUID(),"iniciar",{}), /AGENDA_ACCESO/);
     await como(a);
     assert.equal(await actividad(), undefined);
+    await assert.rejects(db.query("select public.tomar_prospecto_039($1,2,false)", [registro]), /PROSPECTO_OCUPADO/);
+    assert.equal((await db.query("select * from public.avisos_prospectos where leida_en is null and registro_id=$1", [registro])).rows.length, 0);
     await como(b);
-    assert.equal((await db.query("select * from public.recordatorios_agenda()")).rows[0].actividad_id, id);
+    const avisos = (await db.query("select * from public.recordatorios_agenda()")).rows;
+    assert.equal(avisos.length, 1);
+    assert.equal(avisos[0].actividad_id, id);
+    assert.match(avisos[0].mensaje, /PROSPECTO DE VISITA.*\d{2}\/\d{2}\/\d{4} a las \d{2}:\d{2}/);
     await guardar(id,1,randomUUID(),"iniciar",{});
     await guardar(id,2,randomUUID(),"finalizar",{
       fin_real: (await db.query("select now()::text fin")).rows[0].fin,
       resultado: "Revisión completa",
     });
     assert.equal((await actividad()).estado, "realizada");
+    assert.equal((await atencion()).vendedor_id, b);
+    assert.deepEqual((await atencion()).visitas_tecnicas, []);
     await como(a);
   });
   await assert.rejects(guardar(caso,0,operacion,'crear',{...datos,inicio_previsto:'2020-01-01T12:00:00Z'}),/AGENDA_FECHA/);
@@ -113,6 +169,40 @@ test("agenda de prospecto sin cotización: búsqueda, reserva, reprogramación, 
   assert.equal(actividad.registro_id,registro);assert.equal(actividad.oportunidad_id,null);assert.equal(actividad.estado,'programada');
   assert.equal((await db.query('select * from public.oportunidades')).rows.length,0);
   assert.equal((await db.query('select public.atencion_prospecto_039($1) r',[registro])).rows[0].r.vendedor_id,a);
+  await t.test("aviso al asignar, lectura privada y recordatorio independiente sin cambiar al comercial", async () => {
+    const id = randomUUID();
+    const avisos = async () => (await db.query(
+      "select * from public.recordatorios_agenda() where actividad_id=$1", [id],
+    )).rows;
+    await como(admin);
+    const programar = () => db.query("select public.agendar_visita_tecnica_047($1,$2,$3,$4)", [
+      id, registro, b, { inicio_previsto: "2099-01-02T01:30:00Z" },
+    ]);
+    await programar();
+    await programar();
+    const contexto = (await db.query("select public.atencion_prospecto_039($1) r", [registro])).rows[0].r;
+    assert.equal(contexto.vendedor_id, a);
+    assert.deepEqual(contexto.visitas_tecnicas, [("vendedor" + b).toUpperCase()]);
+    assert.deepEqual(await avisos(), []);
+    await como(a);
+    assert.deepEqual(await avisos(), []);
+    await db.query("select public.leer_recordatorio_agenda($1,0)", [id]);
+    await como(b);
+    const lista = await avisos();
+    assert.equal(lista.length, 1);
+    assert.equal(lista[0].id, id + "/0");
+    assert.match(lista[0].mensaje, /Te asignaron una visita técnica: MARIO PRUEBA · 01\/01\/2099 a las 22:30 hs/);
+    await db.query("select public.leer_recordatorio_agenda($1,0)", [id]);
+    assert.deepEqual(await avisos(), []);
+    // Simular que llegó la franja del recordatorio en la base de prueba.
+    await db.exec("reset role");
+    await db.query("update public.actividades_agenda set inicio_previsto=now()+interval '15 minutes' where id=$1", [id]);
+    await como(b);
+    assert.equal((await avisos())[0].id, id + "/1");
+    await guardar(id, 1, randomUUID(), "cancelar", { motivo: "Cambio de planes" });
+    assert.deepEqual(await avisos(), []);
+    await como(a);
+  });
   const nuevaFecha=new Date(Date.now()+4*86400000).toISOString();
   await guardar(caso,1,randomUUID(),'editar',{...datos,inicio_previsto:nuevaFecha,motivo:'Cliente solicita otro día'});
   await assert.rejects(guardar(caso,1,randomUUID(),'editar',{...datos,motivo:'Versión anterior'}),/AGENDA_CONFLICTO/);
@@ -126,6 +216,7 @@ test("agenda de prospecto sin cotización: búsqueda, reserva, reprogramación, 
   await db.query("select public.agendar_visita_tecnica_047($1,$2,$3,$4)", [
     tecnica, registro, admin, { inicio_previsto: inicio },
   ]);
+  assert.equal((await db.query("select * from public.recordatorios_agenda() where actividad_id=$1", [tecnica])).rows.length, 1);
   assert.equal((await db.query('select public.atencion_prospecto_039($1) r',[registro])).rows[0].r.vendedor_id,a);
   await como(a);
   await db.query('select public.tomar_prospecto_039($1,2,true)',[registro]);

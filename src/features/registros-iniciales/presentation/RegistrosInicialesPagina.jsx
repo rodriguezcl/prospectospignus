@@ -212,6 +212,7 @@ export function RegistrosInicialesPagina({
             cambiarVisitaGuardada(id);
             cambiarAviso(`Visita técnica de ${paraVisita.nombre} agendada a cargo de ${responsable}.`);
             elegirParaVisita(null);
+            actualizar((v) => v + 1);
           }}
         />
       )}
@@ -642,7 +643,7 @@ export function RegistrosInicialesPagina({
                   </thead>
                   <tbody>
                     {lista.registros.map((r) => (
-                      <tr key={r.id}>
+                      <tr key={`${r.id}-${revision}`}>
                         <td data-label="Prospecto">
                           <strong>{r.nombre}</strong>{" "}
                           {r.lote_demostracion && (

@@ -34,6 +34,19 @@ const tomada = {
   vendedor_nombre: "Ana",
   version: 2,
 };
+test("la atención identifica al vendedor y distingue a quien realiza la visita", () => {
+  const misma = dibujar({ ...tomada, visitas_tecnicas: ["Ana"] }, admin);
+  assert.match(misma, /En atención por Ana/);
+  assert.match(misma, /Visita técnica asignada/);
+  assert.doesNotMatch(misma, /Disponible para contactar/);
+  const distinta = dibujar({ ...tomada, visitas_tecnicas: ["Bruno"] }, otro);
+  assert.match(distinta, /En atención por Ana/);
+  assert.match(distinta, /Visita técnica a cargo de Bruno/);
+  assert.doesNotMatch(distinta, /Tomar prospecto/);
+  const sinVendedor = dibujar({ ...pendiente, visitas_tecnicas: ["Luis"] }, admin);
+  assert.match(sinVendedor, /Visita técnica a cargo de Luis/);
+  assert.doesNotMatch(sinVendedor, /Disponible para contactar/);
+});
 const dibujar = (atencion, perfil) =>
   renderToStaticMarkup(
     h(AtencionProspecto, {

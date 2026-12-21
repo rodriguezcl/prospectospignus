@@ -92,8 +92,9 @@ export function VisitaTecnica({ registro, gestion, cerrar, confirmar }) {
             <p role="alert">No hay responsables disponibles.</p>
           )}
           <p className="small text-muted mt-2">
-            La visita se guardará en la Agenda de la persona elegida. Se
-            conserva la atención comercial del prospecto. Horarios de Córdoba.
+            El responsable recibirá un aviso en la campana con la fecha y hora
+            de Córdoba. Si el prospecto está libre y elegís un vendedor, también
+            quedará a su cargo la atención comercial. Si ya tiene vendedor, lo conserva.
           </p>
           <CamposVisita />
           <div className="acciones-registro pie-acciones">

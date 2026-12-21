@@ -1,5 +1,11 @@
 # Constitución arquitectónica de Prospectos Pignus
 
+## Atención y avisos al agendar una visita técnica (048)
+
+La migración 202612210048 complementa 047. En la misma transacción de la visita, un trigger reserva el contacto libre para el vendedor elegido, registra al administrador que lo asignó y marca leídos los avisos de disponibilidad. Se conservan las atenciones previas. Una visita a cargo de administración no la convierte en titular comercial. Se corrigen también visitas pendientes de 047 con un solo responsable vendedor, sin liberación posterior ni seguimiento incompatible. La consulta de atención incluye nombres de responsables técnicos pendientes y reserva los horarios e indicaciones para Agenda.
+
+La campana reutiliza `recordatorios_agenda`. Para visitas técnicas con más de 30 minutos de anticipación, la versión de lectura 0 identifica el aviso de asignación. Dentro de los 30 minutos se usa la versión real de la actividad, desde 1, con un solo aviso por visita. La lectura del primero no oculta el segundo. El destinatario recibe un enlace a su Agenda y la fecha y hora de Córdoba. Aplicar 048 antes del frontend.
+
 ## Visitas técnicas desde Prospectos (047)
 
 Administración abre Agendar en la fila de un contacto existente. La migración 202612210047 habilita `agendar_visita_tecnica_047`, que valida sesión, prospecto, responsable activo (vendedor o administrador), horario futuro e indicaciones. El UUID del formulario identifica actividad y evento para reintentos exactos. Se rechaza una segunda visita técnica pendiente con igual prospecto e inicio.

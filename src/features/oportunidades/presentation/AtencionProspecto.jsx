@@ -10,9 +10,12 @@ export function AtencionProspecto({ atencion, perfil, gestion, actualizada }) {
   const mio = atencion.vendedor_id === perfil.id;
   const puedeLiberar =
     atencion.vendedor_id && (mio || perfil.rol === "administrador");
+  const visitas = atencion.visitas_tecnicas ?? [];
   const estado = atencion.vendedor_id
     ? `En atención por ${atencion.vendedor_nombre}${mio ? " (vos)" : ""}`
-    : "Disponible para contactar";
+    : visitas.length
+      ? "Sin vendedor comercial"
+      : "Disponible para contactar";
   async function cambiar(liberar) {
     ocupar(true);
     fallar("");
@@ -47,6 +50,13 @@ export function AtencionProspecto({ atencion, perfil, gestion, actualizada }) {
       ) : (
         <p className="mb-0 small">{estado}</p>
       )}
+      {visitas.length > 0 && (
+        <small className="w-100">
+          {visitas.length === 1 && visitas[0] === atencion.vendedor_nombre
+            ? "Visita técnica asignada"
+            : `Visita técnica a cargo de ${visitas.join(", ")}`}
+        </small>
+      )}
       {!atencion.vendedor_id && perfil.rol === "vendedor" && (
         <AccionListado
           texto="Tomar"
@@ -76,6 +86,7 @@ export function AtencionProspecto({ atencion, perfil, gestion, actualizada }) {
           <p>{estado}</p>
           <p>
             Al liberarlo, quedará disponible para que otro vendedor lo tome.
+            {visitas.length > 0 && " Las visitas técnicas conservarán su responsable."}
           </p>
           {error && (
             <p role="alert" className="text-danger">
