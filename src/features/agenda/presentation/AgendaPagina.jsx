@@ -134,6 +134,9 @@ export function FormularioActividad({ seleccion, guardar, cerrar, gestion }) {
       <div className="card-body">
         {a && (
           <p>
+            {a.responsableNombre && (
+              <strong className="d-block">{a.responsableNombre}</strong>
+            )}
             {a.titulo} · {mostrar(a.inicio_previsto || a.inicio_real)}
           </p>
         )}
@@ -547,6 +550,12 @@ export function TimelineDia({
                       {estadoVisible(n.actividad, ahora)}
                     </span>
                   </div>
+                  {n.actividad.responsableNombre && (
+                    <p className="agenda-responsable">
+                      <span className="visually-hidden">Responsable: </span>
+                      {n.actividad.responsableNombre}
+                    </p>
+                  )}
                   <h3 className="h5 mt-2">{n.actividad.titulo}</h3>
                   <p className="mb-1">
                     {n.actividad.tipo === "visita_tecnica"
@@ -712,6 +721,7 @@ function HistorialActividad({ actividad, gestion, cerrar }) {
         <h2 className="h4" tabIndex={-1} ref={titulo}>
           Historial · {actividad.titulo}
         </h2>
+        {actividad.responsableNombre && <p>{actividad.responsableNombre}</p>}
         <button className="btn btn-outline-secondary mb-3" onClick={cerrar}>
           Cerrar historial
         </button>
@@ -780,7 +790,7 @@ export function AgendaPagina({ gestion, perfil }) {
     perfil?.activo === true &&
     ["administrador", "vendedor"].includes(perfil.rol);
   return permitido ? (
-    <AgendaAutorizada gestion={gestion} perfil={perfil} />
+    <AgendaAutorizada key={`${perfil.id}-${perfil.rol}`} gestion={gestion} perfil={perfil} />
   ) : (
     <div className="alert alert-warning">
       Agenda está disponible para vendedores y administración. Podés programar
@@ -794,11 +804,10 @@ function AgendaAutorizada({ gestion, perfil }) {
     enlace = parametros.get("id");
   const [fecha, setFecha] = useState(fechaCordoba()),
     [semanal, setSemanal] = useState(false),
-    [vendedor, setVendedor] = useState(esVendedor ? perfil.id : "");
+    [responsable, setResponsable] = useState("");
   const [equipo, setEquipo] = useState([]),
     [filas, setFilas] = useState([]),
-    [error, setError] = useState(""),
-    [errorEquipo, setErrorEquipo] = useState("");
+    [error, setError] = useState("");
   const [cargando, setCargando] = useState(false),
     [actualizacion, setActualizacion] = useState(null),
     [revision, setRevision] = useState(0),
@@ -810,38 +819,19 @@ function AgendaAutorizada({ gestion, perfil }) {
     desde = dias[0],
     hasta = dias.at(-1);
   useEffect(() => {
-    let vigente = true;
-    gestion
-      .equipo()
-      .then((r) => {
-        if (vigente) {
-          setEquipo(r);
-          setErrorEquipo("");
-          if (!esVendedor)
-            setVendedor((v) => v || r.find((p) => p.id === perfil.id)?.id || r[0]?.id || "");
-        }
-      })
-      .catch((e) => {
-        if (vigente) setErrorEquipo(e.message);
-      });
-    return () => {
-      vigente = false;
-    };
-  }, [gestion, esVendedor, perfil.id, revision]);
-  useEffect(() => {
     if (!enlace) return;
     let vigente = true;
     gestion
       .actividad(enlace)
       .then((a) => {
         if (!vigente) return;
-        if (!a) {
+        if (!a || (esVendedor && a.vendedor_id !== perfil.id)) {
           setMensaje("La actividad no está disponible para tu cuenta.");
           return;
         }
         setFecha(fechaCordoba(inicioActividad(a)));
         setSemanal(false);
-        setVendedor(a.vendedor_id);
+        if (!esVendedor) setResponsable(a.vendedor_id);
         setMensaje(`Actividad: ${a.titulo}`);
       })
       .catch((e) => {
@@ -850,7 +840,7 @@ function AgendaAutorizada({ gestion, perfil }) {
     return () => {
       vigente = false;
     };
-  }, [gestion, enlace]);
+  }, [gestion, enlace, esVendedor, perfil.id]);
   useEffect(() => {
     let vigente = true,
       solicitando = false;
@@ -858,13 +848,14 @@ function AgendaAutorizada({ gestion, perfil }) {
     setActualizacion(null);
     setError("");
     async function cargar() {
-      if (!vendedor || solicitando) return;
+      if (solicitando) return;
       solicitando = true;
       setCargando(true);
       try {
-        const r = await gestion.listar({ vendedor, desde, hasta });
+        const vista = await gestion.consultarVista({ perfil, responsable, desde, hasta });
         if (vigente) {
-          setFilas(r);
+          setEquipo(vista.equipo);
+          setFilas(vista.filas);
           setError("");
           setActualizacion(new Date());
         }
@@ -886,7 +877,7 @@ function AgendaAutorizada({ gestion, perfil }) {
       clearInterval(intervalo);
       window.removeEventListener("focus", cargar);
     };
-  }, [gestion, vendedor, desde, hasta, revision]);
+  }, [gestion, perfil, responsable, desde, hasta, revision]);
   function seleccionar(actividad, accion) {
     setHistorial(null);
     setSeleccion({ actividad, accion });
@@ -943,12 +934,12 @@ function AgendaAutorizada({ gestion, perfil }) {
                 Responsable
                 <select
                   className="form-select"
-                  value={vendedor}
+                  value={responsable}
                   onChange={(e) =>
-                    cambiarContexto(() => setVendedor(e.target.value))
+                    cambiarContexto(() => setResponsable(e.target.value))
                   }
                 >
-                  <option value="">Seleccioná un responsable</option>
+                  <option value="">Todo el equipo</option>
                   {ordenarAlfabeticamente(equipo).map((p) => (
                     <option key={p.id} value={p.id}>
                       {p.nombre}
@@ -1048,9 +1039,9 @@ function AgendaAutorizada({ gestion, perfil }) {
           {mensaje}
         </p>
       )}
-      {(error || errorEquipo) && (
+      {error && (
         <p className="alert alert-danger" role="alert">
-          {error || errorEquipo} La información puede no estar actualizada.
+          {error} La información puede no estar actualizada.
         </p>
       )}
       {seleccion && (
@@ -1076,7 +1067,7 @@ function AgendaAutorizada({ gestion, perfil }) {
         </Modal>
       )}
       {cargando && !actualizacion && <p role="status">Cargando agenda…</p>}
-      {vendedor && actualizacion && (
+      {actualizacion && (
         <div className={semanal ? "agenda-semana" : ""}>
           {dias.map((dia) => (
             <TimelineDia

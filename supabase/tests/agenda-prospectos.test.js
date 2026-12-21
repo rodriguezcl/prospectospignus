@@ -48,6 +48,47 @@ async function prepararBase(t, hasta = Infinity) {
   return { db, como, admin, a, b, agente, inactivo, registro, otro, caso };
 }
 
+test("049 agenda conjunta solo para administración, con filtros, paginación y aislamiento", async (t) => {
+  const { db, como, admin, a, b, agente, inactivo } = await prepararBase(t);
+  await db.query(`
+    insert into public.actividades_agenda
+      (id, vendedor_id, origen, tipo, titulo, estado, inicio_previsto, creado_por)
+    select gen_random_uuid(), case when n%2=0 then $1::uuid else $2::uuid end,
+      'manual', 'reunion', 'Reunión '||n, 'programada',
+      '2099-01-06 09:00-03'::timestamptz + n*interval '1 minute', $1
+    from generate_series(1,101) n`, [a, b]);
+  await db.query(`
+    insert into public.actividades_agenda
+      (id, vendedor_id, origen, tipo, titulo, estado, inicio_previsto, fin_previsto, creado_por)
+    values (gen_random_uuid(), $1, 'manual', 'otra', 'Cruza medianoche', 'programada',
+            '2099-01-04 23:00-03','2099-01-05 00:15-03',$1)`, [admin]);
+  const listar = async (responsable, pagina = 0, hasta = "2099-01-11") =>
+    (await db.query("select * from public.listar_agenda($1,'2099-01-05',$2,$3)",
+      [responsable, hasta, pagina])).rows;
+  await como(admin);
+  const primera = await listar(null);
+  const segunda = await listar(null, 1);
+  assert.equal(primera.length, 100);
+  assert.equal(segunda.length, 2);
+  assert.equal(new Set([...primera, ...segunda].map((x) => x.id)).size, 102);
+  assert.equal(primera[0].vendedor_id, admin);
+  assert.equal(segunda[1].titulo, "Reunión 101");
+  assert.equal((await listar(null, 0, "2099-01-05")).length, 1);
+  assert.equal((await listar(a)).length, 50);
+  await assert.rejects(listar(null, 0, "2099-01-12"), /AGENDA_DATOS/);
+  for (const usuario of [a, b, agente, inactivo]) {
+    await como(usuario);
+    await assert.rejects(listar(null), /AGENDA_ACCESO/);
+    assert.equal((await listar(usuario === a ? b : a)).length, 0);
+    assert.equal((await listar(admin)).length, 0);
+    const esperado = usuario === a ? 50 : usuario === b ? 51 : 0;
+    assert.equal((await listar(usuario)).length, esperado);
+    assert.equal((await db.query("select id from public.actividades_agenda")).rows.length, esperado);
+    assert.deepEqual((await db.query("select id from public.equipo_agenda()")).rows,
+      esperado ? [{id: usuario}] : []);
+  }
+});
+
 test("048 recupera visitas de 047 sin pisar liberaciones o elegir entre dos vendedores", async (t) => {
   const {db, como, admin, a, b, registro, otro, caso} = await prepararBase(t, 47);
   const agendar = (contacto, vendedor, dias) =>

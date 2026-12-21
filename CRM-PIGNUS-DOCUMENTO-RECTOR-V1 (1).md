@@ -245,6 +245,8 @@ La lista inicial muestra vigentes; próximas y vencidas tienen filtros y etiquet
 
 ## 21. Agenda compartida y timeline diario (criterio confirmado)
 
+**Vista conjunta de Agenda (049).** Administración puede consultar todas las agendas en orden cronológico por día o semana y filtrar por responsable. La vista conjunta identifica a quien está a cargo de cada actividad, incluidas las visitas de administración. Cada vendedor accede exclusivamente a su propia agenda. Se conservan los permisos de ejecución y cancelación.
+
 **Visita técnica desde Prospectos (21-12-2026).** Administración puede seleccionar un prospecto existente y programar una visita técnica en la Agenda del CRM a cargo de un vendedor o administrador activo. El responsable de la visita puede ser distinto del comercial. Asignar la visita conserva la atención y las oportunidades existentes, sin exigir cotización. Solo el responsable puede iniciar y finalizar su visita. La programación no implica instalación, activación ni intervención en el sistema técnico externo.
 
 **Atención y notificación de la visita (048).** Si el prospecto está disponible, asignarle una visita a un vendedor también le reserva la atención hasta que se libere o reasigne. Si ya tiene titular, este conserva la atención y se identifica por separado al responsable de la visita. El responsable recibe en la campana el nombre del prospecto, la fecha y la hora local de la visita desde la asignación, con acceso a Agenda. Se conserva el recordatorio de los 30 minutos previos sin duplicar avisos simultáneos.

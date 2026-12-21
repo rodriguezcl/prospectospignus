@@ -196,6 +196,8 @@ La campana es UI compartida, sin dependencia de features. `app` combina los puer
 
 ## Agenda y timeline
 
+La migración 202612210049 permite solicitar `listar_agenda` con `p_vendedor` nulo exclusivamente a administración activa. Se conserva la seguridad por fila, la paginación global de 100 actividades y el intervalo de hasta siete días de Córdoba. Aplicar 049 antes del frontend. Agenda abre con Todo el equipo para administración e identifica al responsable de cada actividad. El filtro individual y los enlaces a actividades conservan la vista por persona. Para un vendedor se consulta exclusivamente su identificador, sin pedir el directorio del equipo.
+
 `agenda` tiene reglas puras de calendario/franjas, aplicación que valida escrituras, adaptador Supabase y presentación diaria/semanal. Administración consulta el timeline por vendedor; no declara actividad en su nombre. Puede cancelar pendientes con motivo para resolver bajas. Agente coordina exclusivamente desde Prospectos y no consulta anotaciones generales. RLS también protege eventos y consultas paginadas; la visibilidad del menú no es el control de acceso.
 
 La migración 012 incorpora actividades, eventos inmutables y confirmaciones de lectura de recordatorios. Escrituras por RPC con versión y UUID de operación, identidad del servidor y bloqueo compartido 740127 con cuentas/asignación. No hay DML directo del navegador. Cuentas vinculadas conservan historia y cuentas con agenda pendiente deben resolverla antes de desactivarse/cambiar rol.

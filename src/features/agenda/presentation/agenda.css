@@ -58,6 +58,13 @@
   border: 1px solid var(--bs-border-color);
   margin-bottom: 1.2rem;
 }
+.agenda-responsable {
+  margin: 0.75rem 0 0;
+  font-size: 0.9rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+  color: var(--bs-primary-text-emphasis, inherit);
+}
 .agenda-en_curso .card {
   border-left: 4px solid var(--pignus-primario-acento);
 }

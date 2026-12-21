@@ -6,6 +6,7 @@ import { buildSync } from "esbuild";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router-dom";
+import { crearGestionAgenda } from "../application/crearGestionAgenda.js";
 const compilado = buildSync({
   entryPoints: [fileURLToPath(new URL("./AgendaPagina.jsx", import.meta.url))],
   bundle: true,
@@ -25,6 +26,57 @@ new Function("require", "module", "exports", compilado.outputFiles[0].text)(
 const { AgendaPagina, FormularioActividad, TimelineDia } = modulo.exports;
 const render = (componente) =>
   renderToStaticMarkup(createElement(MemoryRouter, null, componente));
+
+test("Todo el equipo combina responsables por horario y mantiene la ejecución personal", async () => {
+  const dia = "2026-09-30";
+  const perfil = { id: "admin", rol: "administrador", activo: true };
+  const equipo = [{ id: "v", nombre: "Ana" }, { id: perfil.id, nombre: "Luis" }];
+  const filas = equipo.map((p, i) => ({
+    id: String(i),
+    vendedor_id: p.id,
+    titulo: "Actividad " + i,
+    estado: "programada",
+    tipo: "visita",
+    origen: "manual",
+    inicio_previsto: dia + (i ? "T12:00:00Z" : "T14:00:00Z"),
+  }));
+  const consultas = [];
+  const gestion = crearGestionAgenda({
+    equipo: async () => equipo,
+    listar: async ({ vendedor, desde, hasta }) => {
+      consultas.push({ vendedor, desde, hasta });
+      return filas.filter((a) => vendedor === null || vendedor === a.vendedor_id);
+    },
+  });
+  const rango = { desde: "2026-09-28", hasta: "2026-10-04" };
+  const todo = await gestion.consultarVista({ ...rango, perfil, responsable: "" });
+  assert.deepEqual(consultas, [{ ...rango, vendedor: null }]);
+  const html = render(createElement(TimelineDia, {
+    dia, filas: todo.filas, usuarioId: perfil.id, vendedor: false,
+    ahora: new Date(dia + "T10:00:00Z"),
+  }));
+  assert.match(html, /Luis[\s\S]*Actividad 1[\s\S]*Ana[\s\S]*Actividad 0/);
+  assert.equal(html.match(/>Iniciar</g)?.length, 1);
+  assert.equal(html.match(/>Finalizar</g)?.length, 1);
+  const individual = await gestion.consultarVista({ ...rango, perfil, responsable: "v" });
+  assert.deepEqual(individual.filas, [filas[0]]);
+  assert.deepEqual(consultas[1], { ...rango, vendedor: "v" });
+});
+
+test("un vendedor consulta solo su agenda aunque se indique otro responsable", async () => {
+  const perfil = { id: "yo", rol: "vendedor", activo: true };
+  const gestion = crearGestionAgenda({
+    equipo: () => assert.fail("No se debe solicitar el directorio del equipo"),
+    listar: async ({ vendedor }) => {
+      assert.equal(vendedor, perfil.id);
+      return [];
+    },
+  });
+  for (const responsable of ["", "otro"])
+    await gestion.consultarVista({ perfil, responsable });
+  for (const otro of [{ ...perfil, activo: false }, { ...perfil, rol: "agente" }])
+    await assert.rejects(gestion.consultarVista({ perfil: otro }), /acceso/);
+});
 
 test("la visita técnica muestra el prospecto y puede iniciarla su responsable administrador", () => {
   const dibujar = (usuarioId) => render(createElement(TimelineDia, {
@@ -96,6 +148,9 @@ test("agenda: roles, formulario accesible y planificación no equivale a ejecuci
     );
     assert.equal(html.includes("Registrar actividad"), rol === "vendedor");
     assert.equal(html.includes("Timeline del equipo"), rol === "administrador");
+    assert.equal(html.includes("Todo el equipo"), rol === "administrador");
+    if (rol === "administrador")
+      assert.match(html, /<option value="" selected="">Todo el equipo<\/option>/);
     assert.equal(
       html.includes("Actualización cada 30 segundos"),
       rol !== "agente",
