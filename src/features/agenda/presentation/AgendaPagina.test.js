@@ -26,6 +26,27 @@ const { AgendaPagina, FormularioActividad, TimelineDia } = modulo.exports;
 const render = (componente) =>
   renderToStaticMarkup(createElement(MemoryRouter, null, componente));
 
+test("la visita técnica muestra el prospecto y puede iniciarla su responsable administrador", () => {
+  const dibujar = (usuarioId) => render(createElement(TimelineDia, {
+    dia: "2026-09-30",
+    ahora: new Date("2026-09-30T10:00:00Z"),
+    usuarioId,
+    vendedor: false,
+    filas: [{
+      id: "1", titulo: "Visita técnica · PRUEBA", tipo: "visita_tecnica",
+      origen: "prospecto", estado: "programada", vendedor_id: "responsable",
+      registro_id: "registro", inicio_previsto: "2026-09-30T12:00:00Z",
+      creado_en: "2026-09-29T12:00:00Z", actualizado_en: "2026-09-29T12:00:00Z",
+    }],
+  }));
+  const propia = dibujar("responsable");
+  assert.match(propia, /Asignada desde Prospectos/);
+  assert.match(propia, /prospectos\?registro=registro/);
+  assert.match(propia, />Iniciar</);
+  assert.match(propia, />Finalizar</);
+  assert.doesNotMatch(dibujar("otro"), />Iniciar<|>Finalizar</);
+});
+
 test("agenda: contexto, resultado y asociación opcional sin duplicar prospectos", () => {
   const formulario = (accion, actividad) =>
     render(

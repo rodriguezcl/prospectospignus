@@ -549,13 +549,17 @@ export function TimelineDia({
                   </div>
                   <h3 className="h5 mt-2">{n.actividad.titulo}</h3>
                   <p className="mb-1">
-                    {tiposActividad[n.actividad.tipo]} ·{" "}
+                    {n.actividad.tipo === "visita_tecnica"
+                      ? "Visita técnica"
+                      : tiposActividad[n.actividad.tipo]} ·{" "}
                     {franjaActividad(n.actividad, dia, ahora)}
                   </p>
                   <small className="d-block">
                     {n.actividad.origen === "visita"
                       ? "Coordinada desde Cotizaciones"
-                      : "Anotación del vendedor"}
+                      : n.actividad.origen === "prospecto"
+                        ? "Asignada desde Prospectos"
+                        : "Anotación del vendedor"}
                   </small>
                   <dl className="small mt-2 mb-2">
                     <dt>Horario previsto</dt>
@@ -936,7 +940,7 @@ function AgendaAutorizada({ gestion, perfil }) {
           <div className="agenda-controles">
             {!esVendedor && (
               <label>
-                Vendedor
+                Responsable
                 <select
                   className="form-select"
                   value={vendedor}
@@ -944,7 +948,7 @@ function AgendaAutorizada({ gestion, perfil }) {
                     cambiarContexto(() => setVendedor(e.target.value))
                   }
                 >
-                  <option value="">Seleccioná un vendedor</option>
+                  <option value="">Seleccioná un responsable</option>
                   {ordenarAlfabeticamente(equipo).map((p) => (
                     <option key={p.id} value={p.id}>
                       {p.nombre}

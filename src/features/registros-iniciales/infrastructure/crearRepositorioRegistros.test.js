@@ -1,6 +1,29 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { crearRepositorioRegistros } from "./crearRepositorioRegistros.js";
+import { crearGestionRegistros } from "../application/crearGestionRegistros.js";
+
+test("visita técnica exige responsable y usa el prospecto existente y horario de Córdoba", async () => {
+  const llamadas = [];
+  const gestion = crearGestionRegistros(crearRepositorioRegistros({
+    rpc: async (rpc, args) => {
+      llamadas.push({rpc, args});
+      return { data: args.p_id };
+    },
+  }));
+  const datos = { visita_inicio: "2099-01-01T09:30", visita_nota: " Timbre " };
+  assert.throws(() => gestion.agendarVisitaTecnica("op","reg",datos), /Elegí quién/);
+  assert.equal(await gestion.agendarVisitaTecnica("op","reg",{
+    ...datos, responsable: "persona", estado: "realizada",
+  }), "op");
+  assert.deepEqual(llamadas, [{
+    rpc: "agendar_visita_tecnica_047",
+    args: {
+      p_id: "op", p_registro: "reg", p_responsable: "persona",
+      p_visita: { inicio_previsto: "2099-01-01T12:30:00.000Z", fin_previsto: null, nota: "Timbre" },
+    },
+  }]);
+});
 
 test("alta con visita usa RPC transaccional y la misma identidad al reintentar", async () => {
   const llamadas = [];

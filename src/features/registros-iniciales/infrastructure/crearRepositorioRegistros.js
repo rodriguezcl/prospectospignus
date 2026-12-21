@@ -3,6 +3,11 @@ const campos =
 function comprobar(error) {
   if (!error) return;
   const mensajes = {
+    VISITA_ADMIN: "Solo administración puede asignar visitas técnicas.",
+    VISITA_RESPONSABLE:
+      "La cuenta elegida no está disponible. Elegí otro vendedor o administrador activo.",
+    VISITA_DUPLICADA:
+      "Este prospecto ya tiene una visita técnica para esa fecha y hora. Revisá la Agenda.",
     AGENDA_ACCESO:
       "Solo un vendedor activo puede agendar una visita en su agenda.",
     AGENDA_FECHA:
@@ -44,6 +49,32 @@ function comprobar(error) {
 }
 export function crearRepositorioRegistros(cliente) {
   return {
+    async responsablesVisita() {
+      const { data, error } = await cliente
+        .from("perfiles")
+        .select("id,nombre,rol")
+        .eq("activo", true)
+        .is("lote_demostracion", null)
+        .in("rol", ["vendedor", "administrador"])
+        .order("nombre")
+        .order("id");
+      if (error) throw new Error("No pudimos cargar los responsables de visita.");
+      return data;
+    },
+    async agendarVisitaTecnica(id, registro, responsable, visita) {
+      const { data, error } = await cliente.rpc("agendar_visita_tecnica_047", {
+        p_id: id,
+        p_registro: registro,
+        p_responsable: responsable,
+        p_visita: visita,
+      });
+      if (error?.code === "PGRST202")
+        throw new Error("Falta aplicar la migración 047 de visitas técnicas en Supabase.");
+      comprobar(error);
+      if (data !== id)
+        throw new Error("No pudimos confirmar la visita. Reintentá sin cambiar los datos.");
+      return data;
+    },
     async guardarConVisita(id, datos, visita) {
       const { data, error } = await cliente.rpc(
         "guardar_prospecto_con_visita_042",

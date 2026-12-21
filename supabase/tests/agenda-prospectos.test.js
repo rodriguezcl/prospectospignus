@@ -54,6 +54,57 @@ test("agenda de prospecto sin cotización: búsqueda, reserva, reprogramación, 
   const datos={tipo:'visita',titulo:'Visita comercial a Mario',estado:'programada',registro_id:registro,inicio_previsto:inicio};
   const operacion=randomUUID();
   const guardar=(id,version,op,accion,d)=>db.query('select public.gestionar_actividad_040($1,$2,$3,$4,$5)',[id,version,op,accion,d]);
+  await t.test("solo administración asigna visitas técnicas sin tomar la atención", async () => {
+    const id = randomUUID();
+    const visita = {
+      inicio_previsto: new Date(Date.now() + 900000).toISOString(),
+      fin_previsto: inicio,
+      nota: " Revisar accesos ",
+    };
+    const agendar = (responsable, datos = visita, op = id) =>
+      db.query("select public.agendar_visita_tecnica_047($1,$2,$3,$4) id", [
+        op, registro, responsable, datos,
+      ]);
+    for (const usuario of [agente, a, inactivo]) {
+      await como(usuario);
+      await assert.rejects(agendar(b), /VISITA_ADMIN/);
+    }
+    await como(admin);
+    for (const persona of [agente, inactivo, null])
+      await assert.rejects(agendar(persona), /VISITA_RESPONSABLE/);
+    for (const fecha of [null, "2020-01-01", "infinity", inicio])
+      await assert.rejects(agendar(b, { ...visita, inicio_previsto: fecha }), /AGENDA_FECHA/);
+    assert.equal((await agendar(b)).rows[0].id, id);
+    await agendar(b);
+    await assert.rejects(agendar(admin), /AGENDA_CONFLICTO/);
+    await assert.rejects(agendar(admin, visita, randomUUID()), /VISITA_DUPLICADA/);
+    const actividad = async () => (await db.query(
+      "select * from public.actividades_agenda where id=$1", [id],
+    )).rows[0];
+    const fila = await actividad();
+    assert.equal(fila.vendedor_id, b);
+    assert.equal(fila.creado_por, admin);
+    assert.equal(fila.tipo, "visita_tecnica");
+    assert.equal(fila.registro_id, registro);
+    assert.equal(fila.oportunidad_id, null);
+    assert.equal(fila.estado, "programada");
+    assert.equal(fila.nota, "Revisar accesos");
+    assert.deepEqual((await db.query(
+      "select actor_id from public.eventos_agenda where actividad_id=$1", [id],
+    )).rows, [{actor_id: admin}]);
+    await assert.rejects(guardar(id,1,randomUUID(),"iniciar",{}), /AGENDA_ACCESO/);
+    await como(a);
+    assert.equal(await actividad(), undefined);
+    await como(b);
+    assert.equal((await db.query("select * from public.recordatorios_agenda()")).rows[0].actividad_id, id);
+    await guardar(id,1,randomUUID(),"iniciar",{});
+    await guardar(id,2,randomUUID(),"finalizar",{
+      fin_real: (await db.query("select now()::text fin")).rows[0].fin,
+      resultado: "Revisión completa",
+    });
+    assert.equal((await actividad()).estado, "realizada");
+    await como(a);
+  });
   await assert.rejects(guardar(caso,0,operacion,'crear',{...datos,inicio_previsto:'2020-01-01T12:00:00Z'}),/AGENDA_FECHA/);
   assert.equal((await db.query('select public.atencion_prospecto_039($1) r',[registro])).rows[0].r.vendedor_id,null);
   await guardar(caso,0,operacion,'crear',datos);
@@ -70,6 +121,13 @@ test("agenda de prospecto sin cotización: búsqueda, reserva, reprogramación, 
   assert.equal((await db.query('select * from public.actividades_agenda where id=$1',[caso])).rows.length,0);
   await como(a);
   await guardar(caso,2,randomUUID(),'cancelar',{motivo:'Cliente solicita cancelar'});
+  await como(admin);
+  const tecnica = randomUUID();
+  await db.query("select public.agendar_visita_tecnica_047($1,$2,$3,$4)", [
+    tecnica, registro, admin, { inicio_previsto: inicio },
+  ]);
+  assert.equal((await db.query('select public.atencion_prospecto_039($1) r',[registro])).rows[0].r.vendedor_id,a);
+  await como(a);
   await db.query('select public.tomar_prospecto_039($1,2,true)',[registro]);
   await guardar(otro,0,randomUUID(),'crear',datos);
   await como(admin);
@@ -85,7 +143,9 @@ test("agenda de prospecto sin cotización: búsqueda, reserva, reprogramación, 
   assert.equal(enCurso.estado, 'en_curso');
   assert.equal(enCurso.vendedor_id, a);
   await como(admin);
+  await guardar(tecnica,1,randomUUID(),'iniciar',{});
   await db.query("select public.eliminar_prospecto_034($1,1,'Contacto de prueba')",[registro]);
+  assert.equal((await db.query('select estado from public.actividades_agenda where id=$1',[tecnica])).rows[0].estado,'cancelada');
   assert.equal((await db.query('select estado from public.actividades_agenda where id=$1',[otro])).rows[0].estado,'cancelada');
   assert.equal((await buscar('MARIO')).length,0);
   assert.ok((await db.query('select * from public.eventos_agenda where actividad_id=$1',[caso])).rows.length>=3);

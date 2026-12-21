@@ -491,8 +491,12 @@ button:focus-visible {
 .tabla-prospectos th:nth-child(4) {
   width: 36%;
 }
-.tabla-prospectos th:nth-child(5) {
+.tabla-prospectos th:last-child {
   width: 18%;
+}
+.tabla-prospectos th:nth-child(5):not(:last-child) {
+  width: 1%;
+  white-space: nowrap;
 }
 .negociaciones-selector {
   list-style: none;
@@ -553,6 +557,7 @@ button:focus-visible {
   .tabla-adaptable > tbody > tr > :first-child,
   .tabla-adaptable > tbody > tr > :last-child,
   .tabla-adaptable td[data-label="Gestión comercial"],
+  .tabla-adaptable td[data-label="Visita técnica"],
   .tabla-adaptable td[data-label="Atención"],
   .tabla-adaptable td[data-label="Información comercial"],
   .tabla-adaptable td[data-label="Cotizaciones y seguimiento"] {

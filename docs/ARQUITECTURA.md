@@ -1,5 +1,11 @@
 # Constitución arquitectónica de Prospectos Pignus
 
+## Visitas técnicas desde Prospectos (047)
+
+Administración abre Agendar en la fila de un contacto existente. La migración 202612210047 habilita `agendar_visita_tecnica_047`, que valida sesión, prospecto, responsable activo (vendedor o administrador), horario futuro e indicaciones. El UUID del formulario identifica actividad y evento para reintentos exactos. Se rechaza una segunda visita técnica pendiente con igual prospecto e inicio.
+
+Agenda usa `origen='prospecto'`, `tipo='visita_tecnica'` y `registro_id`. El campo `vendedor_id` identifica al responsable de la visita y `creado_por` a quien la asigna. La visita tiene los recordatorios, permisos de ejecución y cancelación por baja del contacto de Agenda. No toma la atención comercial, no impide liberarla o reasignarla y no se transfiere junto con una oportunidad. Se mantienen las protecciones para las demás actividades. Aplicar 047 antes de publicar la interfaz.
+
 ## Tipología de productos (03-11-2026)
 
 Catálogo comercial permite clasificar cada producto como Interior o Exterior mediante el campo opcional `tipologia`. La ausencia de clasificación se presenta como Sin definir; no se infiere del nombre ni se modifican los registros existentes. Se conserva en el documento JSON del catálogo versionado mediante las RPC actuales, sin migración. Es información descriptiva administrativa y no modifica precios, compatibilidades ni condiciones para cotizar. El listado muestra Código antes de Nombre y reemplaza la columna Marcas compatibles por Tipología; la configuración de compatibilidades permanece en el editor.

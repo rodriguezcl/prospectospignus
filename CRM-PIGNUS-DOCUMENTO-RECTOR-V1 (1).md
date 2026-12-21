@@ -245,6 +245,8 @@ La lista inicial muestra vigentes; próximas y vencidas tienen filtros y etiquet
 
 ## 21. Agenda compartida y timeline diario (criterio confirmado)
 
+**Visita técnica desde Prospectos (21-12-2026).** Administración puede seleccionar un prospecto existente y programar una visita técnica en la Agenda del CRM a cargo de un vendedor o administrador activo. El responsable de la visita puede ser distinto del comercial. Asignar la visita conserva la atención y las oportunidades existentes, sin exigir cotización. Solo el responsable puede iniciar y finalizar su visita. La programación no implica instalación, activación ni intervención en el sistema técnico externo.
+
 Agenda ayuda al vendedor a planificar y registrar su jornada; administración consulta esa misma información como timeline. Se comunica explícitamente que es una agenda laboral compartida, no privada. Son actividades declaradas, no prueba de presencia, geolocalización ni asistencia. Sin anotaciones significa «Sin actividad registrada», no inactividad laboral.
 
 Cada vendedor consulta y gestiona solamente su agenda. Administración ve todas y puede cancelar pendientes con motivo, pero no iniciar ni dar por realizada una actividad en nombre del vendedor. Agente coordina visitas desde Prospectos; esa coordinación aparece automáticamente en la agenda del vendedor sin habilitar acceso a sus notas generales.

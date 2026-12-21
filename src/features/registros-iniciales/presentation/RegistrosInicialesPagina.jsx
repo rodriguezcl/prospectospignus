@@ -11,6 +11,7 @@ import { EncabezadoPagina } from "../../../shared/ui/contenido/EncabezadoPagina.
 import { camposRegistro } from "../domain/registro.js";
 import { IconoAccion } from "../../../shared/ui/IconoAccion.jsx";
 import { VisitaInicial } from "./VisitaInicial.jsx";
+import { VisitaTecnica } from "./VisitaTecnica.jsx";
 
 const fecha = (valor) =>
   new Intl.DateTimeFormat("es-AR", {
@@ -48,6 +49,7 @@ export function RegistrosInicialesPagina({
   const [aviso, cambiarAviso] = useState("");
   const [programarVisita, cambiarProgramarVisita] = useState(false);
   const [visitaGuardada, cambiarVisitaGuardada] = useState(null);
+  const [paraVisita, elegirParaVisita] = useState(null);
   const [baja, cambiarBaja] = useState(null);
   const [errorBaja, cambiarErrorBaja] = useState("");
   const modalBaja = useRef(null);
@@ -68,6 +70,7 @@ export function RegistrosInicialesPagina({
     try {
       await gestion.eliminar(baja.id, baja.version, motivo);
       cambiarBaja(null);
+      cambiarVisitaGuardada(null);
       cambiarAviso(
         "Prospecto eliminado del listado. Se conservó el historial de la operación.",
       );
@@ -200,6 +203,18 @@ export function RegistrosInicialesPagina({
         titulo="Prospectos"
         descripcion="Base compartida: todos pueden consultar y editar. La autoría de cada carga se conserva."
       />
+      {administrador && paraVisita && (
+        <VisitaTecnica
+          registro={paraVisita}
+          gestion={gestion}
+          cerrar={() => elegirParaVisita(null)}
+          confirmar={(id, responsable) => {
+            cambiarVisitaGuardada(id);
+            cambiarAviso(`Visita técnica de ${paraVisita.nombre} agendada a cargo de ${responsable}.`);
+            elegirParaVisita(null);
+          }}
+        />
+      )}
       {baja && (
         <dialog
           ref={modalBaja}
@@ -621,6 +636,7 @@ export function RegistrosInicialesPagina({
                       <th scope="col">Ubicación</th>
                       <th scope="col">Atención</th>
                       <th scope="col">Gestión comercial</th>
+                      {administrador && <th scope="col">Visita técnica</th>}
                       <th scope="col">Contacto</th>
                     </tr>
                   </thead>
@@ -651,6 +667,22 @@ export function RegistrosInicialesPagina({
                             <td data-label="Atención">—</td>
                             <td data-label="Gestión comercial">—</td>
                           </>
+                        )}
+                        {administrador && (
+                          <td data-label="Visita técnica" className="celda-acciones">
+                            {!r.lote_demostracion && (
+                              <AccionListado
+                                texto="Agendar"
+                                etiqueta={`Agendar visita técnica para ${r.nombre}`}
+                                aria-haspopup="dialog"
+                                disabled={guardando}
+                                onClick={() => {
+                                  cambiarAviso("");
+                                  elegirParaVisita(r);
+                                }}
+                              />
+                            )}
+                          </td>
                         )}
                         <td data-label="Contacto" className="celda-acciones">
                           <div className="acciones-registro acciones-contacto">

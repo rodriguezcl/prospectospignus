@@ -315,6 +315,10 @@ test("atención exclusiva: avisos por agente, toma, conflictos, liberación y pr
     casoAntesDelCambio,
   );
   assert.equal((await contexto()).vendedor_id, b);
+  const tecnica = randomUUID();
+  await db.query("select public.agendar_visita_tecnica_047($1,$2,$3,$4)", [
+    tecnica, registro, admin, { inicio_previsto: new Date(Date.now() + 3600000).toISOString() },
+  ]);
   await db.query(
     "select public.gestionar_oportunidad($1,3,$2,'reasignar',$3)",
     [
@@ -327,6 +331,10 @@ test("atención exclusiva: avisos por agente, toma, conflictos, liberación y pr
     ],
   );
   assert.equal((await contexto()).vendedor_id, a);
+  assert.deepEqual(
+    (await db.query("select vendedor_id,estado from public.actividades_agenda where id=$1", [tecnica])).rows,
+    [{ vendedor_id: admin, estado: "programada" }],
+  );
   assert.deepEqual(
     (await db.query(
       "select vendedor_id from public.actividades_agenda where oportunidad_id=$1 and estado='programada'",
