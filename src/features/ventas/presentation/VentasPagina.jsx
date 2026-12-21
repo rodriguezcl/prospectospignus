@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { AccionListado } from "../../../shared/ui/AccionListado.jsx";
-import { Link, useLocation } from "react-router-dom";
+import { useLocation } from "react-router-dom";
 import { DetalleVenta } from "./DetalleVenta.jsx";
+import { monedaArgentina } from "../../../shared/ui/importe.js";
 
 const fecha = (valor) =>
   valor
@@ -25,7 +26,7 @@ export function FilasVentas({ filas, gestion, perfil }) {
     <tr key={v.id}>
       <td data-label="Prospecto / necesidad">
         {v.nombre}
-        <small className="d-block">{v.necesidad}</small>
+        {v.necesidad !== v.nombre && <small className="d-block">{v.necesidad}</small>}
       </td>
       <td data-label="Responsable al cierre">
         {v.responsable_nombre || "No informado"}
@@ -41,26 +42,40 @@ export function FilasVentas({ filas, gestion, perfil }) {
         )}
       </td>
       <td data-label="Información comercial">
-        <details className="detalle-secundario">
+        {v.resultado_visita?.estado === "no_vendida" ? (
+          <p className="texto-con-saltos mb-0">{v.resultado_visita.motivo}</p>
+        ) : v.resultado_visita && (
+          <div>
+            <strong>Inicial {monedaArgentina(v.resultado_visita.precio)}</strong>
+            <div>Mensualidad {monedaArgentina(v.resultado_visita.mensualidad)}</div>
+            <details className="detalle-secundario">
+              <summary>Detalle de la visita</summary>
+              <p>Instalación · {v.resultado_visita.instalado}</p>
+              <p>Comodato · {v.resultado_visita.comodato}</p>
+              <p>Equipos vendidos · {v.resultado_visita.vendido}</p>
+            </details>
+          </div>
+        )}
+        {!v.directa && <details className="detalle-secundario">
           <summary>Condiciones y confirmación</summary>
           <p>
             Vendedor de visita: {v.vendedor_visita_nombre || "No informado"}
           </p>
           <p className="texto-con-saltos">
-            {v.condiciones || "Condiciones no informadas"}
+            {!v.resultado_visita && (v.condiciones || "Condiciones no informadas")}
           </p>
           {v.canal_confirmacion || "Canal no informado"}
           <small className="d-block">{fecha(v.confirmado_en)}</small>
-        </details>
+        </details>}
       </td>
       <td data-label="Detalle">
         <AccionListado
-          texto="Historial"
-          etiqueta="Ver ficha e historial"
+          texto={v.directa ? "Ver visita" : "Historial"}
+          etiqueta={v.directa ? "Ver visita en Agenda" : "Ver ficha e historial"}
           className="btn-outline-primary mb-2"
-          to={`/cotizaciones?id=${v.id}`}
+          to={v.directa ? `/agenda?id=${v.actividad_id}` : `/cotizaciones?id=${v.id}`}
         />
-        {gestion && (
+        {gestion && !v.directa && (
           <DetalleVenta id={v.id} gestion={gestion} perfil={perfil} />
         )}
       </td>
@@ -83,6 +98,7 @@ export function VentasPagina({ gestion, perfil }) {
       : "",
   );
   const [pagina, paginar] = useState(0);
+  const [sinVenta, cambiarVista] = useState(false);
   const [revision, revisar] = useState(0);
   const [resultado, guardarResultado] = useState({
     filas: [],
@@ -96,7 +112,7 @@ export function VentasPagina({ gestion, perfil }) {
     cargar(true);
     fallar("");
     gestion
-      .listar({ mes, responsable, pagina })
+      .listar({ mes, responsable, pagina, sinVenta })
       .then((datos) => {
         if (vigente) guardarResultado(datos);
       })
@@ -109,18 +125,16 @@ export function VentasPagina({ gestion, perfil }) {
     return () => {
       vigente = false;
     };
-  }, [gestion, mes, responsable, pagina, revision]);
+  }, [gestion, mes, responsable, pagina, revision, sinVenta]);
   return (
     <section aria-labelledby="titulo-ventas">
       <h1 id="titulo-ventas">Ventas concretadas</h1>
       <p>
-        Casos ganados por aceptación comercial. No acredita instalación,
+        Ventas confirmadas en Cotizaciones o Agenda. No acredita instalación,
         contrato ni cobro.
       </p>
       <p>
-        Las ventas aparecen automáticamente al registrar la aceptación en{" "}
-        <Link to="/cotizaciones">Cotizaciones</Link>; no tenés que volver a
-        cargarlas aquí.{" "}
+        Las visitas marcadas como vendidas cuentan aunque no haya cotización.{" "}
         {perfil.rol === "administrador"
           ? "La instalación se registra por separado con su respaldo."
           : "Administración confirma la instalación por separado."}
@@ -139,11 +153,20 @@ export function VentasPagina({ gestion, perfil }) {
           Cada caso se cuenta una sola vez.
         </p>
       </details>
+      <div className="d-flex flex-wrap gap-2 mb-3">
+        {[false, true].map((valor) => (
+          <button type="button" key={String(valor)} aria-pressed={sinVenta === valor}
+            className={sinVenta === valor ? "btn btn-primary" : "btn btn-outline-primary"}
+            onClick={() => { cambiarVista(valor); cambiarResponsable(""); paginar(0); }}>
+            {valor ? "Visitas sin venta" : "Ventas confirmadas"}
+          </button>
+        ))}
+      </div>
       <div className="card">
         <div className="card-body">
           <div className="d-flex flex-wrap gap-3 align-items-end mb-3">
             <label>
-              Mes de cierre · Córdoba
+              {sinVenta ? "Mes de la visita · Córdoba" : "Mes de cierre · Córdoba"}
               <input
                 className="form-control"
                 type="month"
@@ -156,7 +179,7 @@ export function VentasPagina({ gestion, perfil }) {
             </label>
             {perfil.rol === "administrador" && (
               <label>
-                Responsable al cierre
+                {sinVenta ? "Responsable de la visita" : "Responsable al cierre"}
                 <select
                   className="form-select"
                   value={responsable}
@@ -205,15 +228,15 @@ export function VentasPagina({ gestion, perfil }) {
           {cargando && <p role="status">Cargando ventas…</p>}
           {!cargando && !error && (
             <>
-              <h2 className="h4">{resultado.total} ventas concretadas</h2>
+              <h2 className="h4">{resultado.total} {sinVenta ? "visitas sin venta" : "ventas concretadas"}</h2>
               <div className="table-responsive">
                 <table className="table tabla-adaptable">
                   <thead>
                     <tr>
                       <th>Prospecto / necesidad</th>
-                      <th>Responsable al cierre</th>
-                      <th>Cierre · Córdoba</th>
-                      <th>Información comercial</th>
+                      <th>{sinVenta ? "Responsable de la visita" : "Responsable al cierre"}</th>
+                      <th>{sinVenta ? "Visita · Córdoba" : "Cierre · Córdoba"}</th>
+                      <th>{sinVenta ? "Motivo" : "Información comercial"}</th>
                       <th>Detalle</th>
                     </tr>
                   </thead>
@@ -227,7 +250,7 @@ export function VentasPagina({ gestion, perfil }) {
                 </table>
               </div>
               {!resultado.filas.length && (
-                <p>No hay ventas concretadas para estos filtros.</p>
+                <p>No hay {sinVenta ? "visitas sin venta" : "ventas concretadas"} para estos filtros.</p>
               )}
               <div className="d-flex flex-wrap gap-3 align-items-center">
                 <button

@@ -31,8 +31,8 @@ export function crearConsultaVentas(cliente) {
         p_fecha: fecha,
         p_respaldo: respaldo,
       }),
-    async listar({ mes = "", responsable = "", pagina = 0 } = {}) {
-      const { data, error } = await cliente.rpc("listar_ventas_concretadas", {
+    async listar({ mes = "", responsable = "", pagina = 0, sinVenta = false } = {}) {
+      const { data, error } = await cliente.rpc(sinVenta ? "listar_visitas_sin_venta_051" : "listar_ventas_concretadas", {
         p_mes: mes ? `${mes}-01` : null,
         p_responsable: responsable || null,
         p_pagina: pagina,

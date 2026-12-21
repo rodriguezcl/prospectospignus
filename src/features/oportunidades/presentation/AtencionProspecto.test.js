@@ -47,15 +47,22 @@ test("la atención identifica al vendedor y distingue a quien realiza la visita"
   assert.match(sinVendedor, /Visita técnica a cargo de Luis/);
   assert.doesNotMatch(sinVendedor, /Disponible para contactar/);
 });
-const dibujar = (atencion, perfil) =>
+const dibujar = (atencion, perfil, nombreProspecto) =>
   renderToStaticMarkup(
     h(AtencionProspecto, {
+      nombreProspecto,
       atencion,
       perfil,
       gestion: {},
       actualizada: () => {},
     }),
   );
+test("solo administración puede asignar un prospecto libre desde Atención", () => {
+  assert.match(dibujar(pendiente, admin, "Prueba"), /Asignar vendedor a Prueba/);
+  assert.doesNotMatch(dibujar(pendiente, vendedor, "Prueba"), /Asignar vendedor/);
+  assert.doesNotMatch(dibujar(tomada, admin, "Prueba"), /Asignar vendedor/);
+  assert.doesNotMatch(dibujar(pendiente, admin), /Asignar vendedor/);
+});
 test("disponibles se toman antes de cotizar; solo titular y administración liberan", () => {
   assert.match(dibujar(pendiente, vendedor), /Tomar prospecto/);
   assert.equal(puedeAtender(pendiente, vendedor), false);

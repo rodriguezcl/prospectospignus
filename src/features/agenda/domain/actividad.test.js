@@ -64,6 +64,34 @@ test("agenda: Córdoba, semana y horarios fuera de referencia", () => {
   nocturna.fin_previsto = instanteCordoba("2026-10-01T01:00");
   assert.equal(actividadesDelDia([nocturna], "2026-10-01").length, 1);
 });
+test("visitas sin finalizar se muestran solo en la fecha del inicio real", () => {
+  const hoy = new Date("2026-12-21T14:30:00Z");
+  const filas = ["2026-10-14", "2026-11-11"].map((dia, i) => ({
+    id: String(i), estado: "en_curso", inicio_real: dia + "T12:46:00-03:00",
+    inicio_previsto: "2026-10-13T13:40:00-03:00",
+  }));
+  assert.deepEqual(actividadesDelDia(filas, "2026-12-21", hoy), []);
+  assert.deepEqual(actividadesDelDia(filas, "2026-10-14", hoy), [filas[0]]);
+  assert.deepEqual(actividadesDelDia(filas, "2026-11-11", hoy), [filas[1]]);
+  assert.equal(franjaActividad(filas[0], "2026-10-14", hoy), "Sin finalizar");
+  assert.equal(actividadesDelDia([{ ...filas[0], estado: "realizada",
+    fin_real: "2026-10-15T00:15:00-03:00" }], "2026-10-15", hoy).length, 1);
+});
+test("el cierre de visita requiere el desglose o el motivo", () => {
+  const cierre = {inicio_real: "2020-01-01T10:00Z", fin_real: "2020-01-01T10:30Z"};
+  const venta = {...cierre,estado_venta:"vendida",instalado:"Kit",vendido:"Ninguno",comodato:"Central",precio:"0",mensualidad:"95000.10"};
+  assert.match(validarActividad(venta,"finalizar").resultado,/Comodato: Central/);
+  assert.throws(()=>validarActividad({...venta,precio:"-2"},"finalizar"),/precio/);
+  assert.throws(()=>validarActividad({...venta,vendido:" "},"finalizar"),/equipos/);
+  assert.throws(()=>validarActividad({...cierre,estado_venta:"no_vendida"},"finalizar"),/motivo/);
+});
+test("adelantar requiere un horario futuro y un motivo válido para la negociación", () => {
+  const ahora = new Date("2026-09-30T12:00:00Z");
+  const datos = { inicio_previsto: "2026-09-30T23:00:00Z", motivo: "Pedido del cliente" };
+  assert.deepEqual(validarActividad(datos, "adelantar", ahora), datos);
+  assert.throws(() => validarActividad({ ...datos, motivo: "  abc " }, "adelantar", ahora), /motivo/);
+  assert.throws(() => validarActividad({ ...datos, inicio_previsto: ahora.toISOString() }, "adelantar", ahora), /futuro/);
+});
 test("agenda: validación permite excepciones y rechaza realización futura", async () => {
   const ahora = new Date("2026-09-30T12:00:00Z");
   const datos = {

@@ -1,3 +1,4 @@
+import { fechaCordoba } from "../../../shared/domain/fechaCordoba.js";
 export {
   zonaAgenda,
   fechaCordoba,
@@ -34,14 +35,9 @@ export function diasVista(fecha, semanal) {
 export function inicioActividad(a) {
   return a.inicio_real || a.inicio_previsto;
 }
-export function finActividad(a, ahora = new Date()) {
-  return (
-    a.fin_real ||
-    (a.estado === "en_curso"
-      ? new Date(ahora).toISOString()
-      : a.inicio_real || a.fin_previsto) ||
-    inicioActividad(a)
-  );
+export function finActividad(a) {
+  // Un inicio sin cierre no acredita trabajo en todos los días posteriores.
+  return a.fin_real || a.inicio_real || a.fin_previsto || a.inicio_previsto;
 }
 export function actividadesDelDia(filas, dia, ahora = new Date()) {
   const desde = new Date(`${dia}T00:00:00-03:00`).getTime(),
@@ -60,10 +56,11 @@ export function actividadesDelDia(filas, dia, ahora = new Date()) {
     );
 }
 export function franjaActividad(a, dia, ahora = new Date()) {
+  if (a.estado === "en_curso" && dia < fechaCordoba(ahora)) return "Sin finalizar";
   const desde = new Date(`${dia}T00:00:00-03:00`).getTime(),
     hasta = new Date(`${sumarDias(dia, 1)}T00:00:00-03:00`).getTime();
   const inicio = Math.max(new Date(inicioActividad(a)).getTime(), desde),
-    fin = Math.min(new Date(finActividad(a, ahora)).getTime(), hasta);
+    fin = Math.min(new Date(a.estado === "en_curso" ? ahora : finActividad(a)).getTime(), hasta);
   const ocho = new Date(`${dia}T08:00:00-03:00`).getTime(),
     diecisiete = new Date(`${dia}T17:00:00-03:00`).getTime();
   if (inicio === fin)
@@ -82,6 +79,27 @@ export function estadoVisible(a, ahora = new Date()) {
 }
 export function validarActividad(datos, accion, ahora = new Date()) {
   const d = { ...datos };
+  if (d.estado_venta === "vendida") {
+    for (const campo of ["instalado", "comodato", "vendido"]) {
+      d[campo] = (d[campo] || "").trim();
+      if (d[campo].length < (campo === "instalado" ? 3 : 1))
+        throw new Error("Detallá la instalación, los equipos en comodato y los vendidos.");
+    }
+    if (![d.precio, d.mensualidad].every((v) => /^\d{1,12}(\.\d{1,2})?$/.test(v)))
+      throw new Error("Indicá precio y mensualidad en pesos. Si no corresponde, ingresá 0.");
+    d.resultado = `Vendida · ${d.instalado}\nComodato: ${d.comodato}\nEquipos vendidos: ${d.vendido}`;
+  } else if (d.estado_venta === "no_vendida") {
+    d.motivo_no_venta = (d.motivo_no_venta || "").trim();
+    if (d.motivo_no_venta.length < 3) throw new Error("Indicá el motivo de la venta no concretada.");
+    d.resultado = `No vendida · ${d.motivo_no_venta}`;
+  }
+  if (accion === "adelantar") {
+    if (!d.inicio_previsto || new Date(d.inicio_previsto) <= ahora)
+      throw new Error("Elegí un nuevo horario futuro. Si la visita ya ocurrió, usá Finalizar.");
+    d.motivo = (d.motivo || "").trim();
+    if (d.motivo.length < 5 || d.motivo.length > 2000)
+      throw new Error("Indicá el motivo del adelanto (5 a 2000 caracteres).");
+  }
   if (["crear", "editar"].includes(accion)) {
     d.titulo = (d.titulo || "").trim();
     d.nota = (d.nota || "").trim();

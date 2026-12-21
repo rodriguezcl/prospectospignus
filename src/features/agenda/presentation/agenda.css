@@ -58,12 +58,32 @@
   border: 1px solid var(--bs-border-color);
   margin-bottom: 1.2rem;
 }
+.agenda-equipo::before,
+.agenda-responsable::before {
+  background: var(--color-responsable, var(--pignus-primario-acento));
+}
+.agenda-pagina .agenda-hito.agenda-equipo .card {
+  border-top: 4px solid var(--color-responsable, var(--pignus-primario-acento));
+}
+.agenda-responsable::before {
+  content: "";
+  display: inline-block;
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 50%;
+  margin-right: 0.45rem;
+}
 .agenda-responsable {
+  width: fit-content;
+  max-width: 100%;
+  padding: 0.25rem 0.65rem;
+  border-radius: 0.5rem;
+  background: color-mix(in srgb, var(--color-responsable) 14%, transparent);
   margin: 0.75rem 0 0;
   font-size: 0.9rem;
   font-weight: 700;
   overflow-wrap: anywhere;
-  color: var(--bs-primary-text-emphasis, inherit);
+  color: var(--bs-body-color, inherit);
 }
 .agenda-en_curso .card {
   border-left: 4px solid var(--pignus-primario-acento);

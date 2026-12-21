@@ -18,6 +18,8 @@ import {
   zonaAgenda,
 } from "../domain/actividad.js";
 import "./agenda.css";
+import { ResultadoVisita } from "./ResultadoVisita.jsx";
+import { leerImporteArgentino, monedaArgentina } from "../../../shared/ui/importe.js";
 
 const mostrar = (valor) =>
   valor
@@ -37,6 +39,11 @@ const hora = (valor) =>
 
 export function FormularioActividad({ seleccion, guardar, cerrar, gestion }) {
   const { actividad: a, accion } = seleccion;
+  const [tipo, setTipo] = useState(a?.tipo || "visita");
+  const visita = ["visita", "visita_tecnica"].includes(tipo);
+  const inicioAnterior = accion === "finalizar" && a?.inicio_real &&
+    fechaCordoba(a.inicio_real) < fechaCordoba();
+  const [finAhora, setFinAhora] = useState(accion === "finalizar" && !!a?.inicio_real && !inicioAnterior);
   const [modo, setModo] = useState(a?.estado || "programada");
   const [ocupado, setOcupado] = useState(false),
     [error, setError] = useState("");
@@ -81,6 +88,10 @@ export function FormularioActividad({ seleccion, guardar, cerrar, gestion }) {
     setError("");
     try {
       const datos = Object.fromEntries(new FormData(e.currentTarget));
+      if (datos.estado_venta === "vendida") {
+        datos.precio = leerImporteArgentino(datos.precio, 2);
+        datos.mensualidad = leerImporteArgentino(datos.mensualidad, 2);
+      }
       if (general) {
         datos.estado = modo;
         if (conProspecto && !vinculo)
@@ -99,10 +110,15 @@ export function FormularioActividad({ seleccion, guardar, cerrar, gestion }) {
         if (campo in datos) datos[campo] = instanteCordoba(datos[campo]);
       if (accion === "finalizar" && a.inicio_real)
         datos.inicio_real = a.inicio_real;
+      if (accion === "adelantar" && new Date(datos.inicio_previsto) >= new Date(a.inicio_previsto))
+        throw new Error("El nuevo horario debe ser anterior al turno actual.");
       identidad.current ||= a?.id || crypto.randomUUID();
       const firma = JSON.stringify(datos);
       if (intento.current?.firma !== firma)
-        intento.current = { firma, operacion: crypto.randomUUID() };
+        intento.current = { firma, operacion: crypto.randomUUID(), instante: new Date().toISOString() };
+      // Mantener segundos y milisegundos al finalizar una visita recién iniciada.
+      // Un reintento con los mismos datos conserva el instante y la operación.
+      if (finAhora) datos.fin_real = intento.current.instante;
       await guardar({
         id: identidad.current,
         version: a?.version || 0,
@@ -120,6 +136,7 @@ export function FormularioActividad({ seleccion, guardar, cerrar, gestion }) {
     crear: "Registrar actividad",
     editar: "Editar o reprogramar",
     iniciar: "Iniciar actividad ahora",
+    adelantar: "Adelantar visita",
     finalizar: "Registrar finalización",
     corregir: "Corregir actividad realizada",
     cancelar: "Cancelar actividad",
@@ -170,7 +187,8 @@ export function FormularioActividad({ seleccion, guardar, cerrar, gestion }) {
                   <select
                     className="form-select"
                     name="tipo"
-                    defaultValue={a?.tipo || "visita"}
+                    value={tipo}
+                    onChange={(e) => setTipo(e.target.value)}
                   >
                     {Object.entries(tiposActividad).map(([valor, etiqueta]) => (
                       <option key={valor} value={valor}>
@@ -371,6 +389,21 @@ export function FormularioActividad({ seleccion, guardar, cerrar, gestion }) {
                 </label>
               </div>
             )}
+            {accion === "adelantar" && (
+              <>
+                <p>Se mantienen el responsable, la duración prevista y la atención del prospecto.</p>
+                <label className="d-block mb-3">
+                  Nueva fecha y hora de inicio
+                  <input
+                    className="form-control"
+                    type="datetime-local"
+                    name="inicio_previsto"
+                    required
+                    max={fechaHoraLocal(new Date(Date.parse(a.inicio_previsto) - 1))}
+                  />
+                </label>
+              </>
+            )}
             {realizadas && (
               <>
                 <div className="row">
@@ -383,26 +416,40 @@ export function FormularioActividad({ seleccion, guardar, cerrar, gestion }) {
                       required
                       readOnly={accion === "finalizar" && !!a.inicio_real}
                       defaultValue={fechaHoraLocal(
-                        a?.inicio_real || a?.inicio_previsto,
+                        a?.inicio_real || (Date.parse(a?.inicio_previsto) < Date.now() ? a.inicio_previsto : null),
                       )}
                     />
                   </label>
-                  <label className="col-md-6 mb-3">
-                    Fin declarado
-                    <input
-                      className="form-control"
-                      type="datetime-local"
-                      name="fin_real"
-                      required
-                      defaultValue={fechaHoraLocal(a?.fin_real || new Date())}
-                    />
-                  </label>
+                  <div className="col-md-6 mb-3">
+                    <label className="d-block">
+                      Fin declarado
+                      <input
+                        className="form-control"
+                        type="datetime-local"
+                        name="fin_real"
+                        required
+                        disabled={finAhora}
+                        defaultValue={inicioAnterior ? "" : fechaHoraLocal(a?.fin_real || new Date())}
+                      />
+                    </label>
+                    {accion === "finalizar" && a.inicio_real && (
+                      <label className="d-block mt-2">
+                        <input type="checkbox" className="form-check-input me-2"
+                          checked={finAhora} onChange={(e) => setFinAhora(e.target.checked)} />
+                        Usar la hora actual al guardar
+                      </label>
+                    )}
+                  </div>
                 </div>
+                {inicioAnterior && <p className="small">La visita empezó otro día. Indicá cuándo terminó realmente.</p>}
+                {visita && accion !== "corregir" ? <ResultadoVisita /> : (
+                <>
                 <label className="d-block mb-3">
                   Resultado de la actividad
                   <textarea
                     className="form-control"
                     name="resultado"
+                    readOnly={!!a?.resultado_visita}
                     aria-describedby="ayuda-resultado-actividad"
                     placeholder="Ej.: Presenté el presupuesto. Solicitó que lo llame el viernes."
                     minLength={3}
@@ -412,19 +459,23 @@ export function FormularioActividad({ seleccion, guardar, cerrar, gestion }) {
                   />
                 </label>
                 <p id="ayuda-resultado-actividad" className="small text-muted">
+                  {a?.resultado_visita ? "La corrección de horarios conserva el resultado comercial." : <>
                   Contá qué ocurrió, qué se consiguió y qué quedó pendiente.
                   Para registrar una venta o cambiar el estado comercial, usá
                   Cotizaciones.
+                  </>}
                 </p>
+                </>
+                )}
               </>
             )}
-            {["editar", "cancelar", "corregir"].includes(accion) && (
+            {["editar", "adelantar", "cancelar", "corregir"].includes(accion) && (
               <label className="d-block mb-3">
                 Motivo del cambio
                 <textarea
                   className="form-control"
                   name="motivo"
-                  minLength={3}
+                  minLength={accion === "adelantar" ? 5 : 3}
                   maxLength={2000}
                   required
                 />
@@ -444,7 +495,7 @@ export function FormularioActividad({ seleccion, guardar, cerrar, gestion }) {
             )}
             <div className="d-flex flex-wrap gap-2">
               <button className="btn btn-primary" type="submit">
-                {ocupado ? "Guardando…" : "Guardar actividad"}
+                {ocupado ? "Guardando…" : accion === "adelantar" ? "Adelantar visita" : "Guardar actividad"}
               </button>
               <button
                 className="btn btn-outline-secondary"
@@ -461,8 +512,17 @@ export function FormularioActividad({ seleccion, guardar, cerrar, gestion }) {
   );
 }
 
+// Usar el directorio completo para mantener los colores entre días y semanas.
+export function coloresEquipo(equipo) {
+  const paleta = ["#2674d3", "#d46a09", "#099078", "#9653cd", "#ce396a", "#69912c", "#168ba8", "#a66b47"];
+  return new Map(equipo.map((p) => p.id).sort().map((id, i) => [
+    id, paleta[i] ?? `hsl(${(i * 137.508) % 360} 65% 45%)`,
+  ]));
+}
+
 export function TimelineDia({
   filas,
+  colores,
   dia,
   ahora,
   vendedor,
@@ -471,6 +531,8 @@ export function TimelineDia({
   historial,
 }) {
   const actividades = actividadesDelDia(filas, dia, ahora);
+  const gestionaVisita = (a) =>
+    !vendedor && usuarioId && ["visita", "visita_tecnica"].includes(a.tipo);
   const realizadas = actividades.filter((a) => a.estado === "realizada");
   const nodos = actividades.map((a) => ({
     instante: inicioActividad(a),
@@ -540,7 +602,10 @@ export function TimelineDia({
           ) : (
             <li
               key={n.actividad.id}
-              className={`agenda-hito agenda-${n.actividad.estado}`}
+              className={`agenda-hito agenda-${n.actividad.estado}${n.actividad.responsableNombre ? " agenda-equipo" : ""}`}
+              style={n.actividad.responsableNombre ? {
+                "--color-responsable": colores?.get(n.actividad.vendedor_id),
+              } : undefined}
             >
               <article className="card">
                 <div className="card-body">
@@ -592,6 +657,12 @@ export function TimelineDia({
                   {n.actividad.nota && (
                     <p className="agenda-texto">{n.actividad.nota}</p>
                   )}
+                  {n.actividad.resultado_visita?.estado === "vendida" && (
+                    <p className="mb-1">
+                      Precio inicial {monedaArgentina(n.actividad.resultado_visita.precio)}
+                      {" · "}Mensualidad {monedaArgentina(n.actividad.resultado_visita.mensualidad)}
+                    </p>
+                  )}
                   {n.actividad.resultado && (
                     <p className="agenda-texto">
                       <strong>Resultado o motivo: </strong>
@@ -641,7 +712,16 @@ export function TimelineDia({
                         )}
                       </>
                     )}
-                    {(vendedor || (usuarioId && usuarioId === n.actividad.vendedor_id)) &&
+                    {gestionaVisita(n.actividad) && n.actividad.estado === "programada" &&
+                      new Date(n.actividad.inicio_previsto) > ahora && (
+                        <button
+                          className="btn btn-outline-primary btn-sm"
+                          onClick={() => seleccionar(n.actividad, "adelantar")}
+                        >
+                          Adelantar
+                        </button>
+                      )}
+                    {(vendedor || (usuarioId && usuarioId === n.actividad.vendedor_id) || gestionaVisita(n.actividad)) &&
                       ["programada", "en_curso"].includes(
                         n.actividad.estado,
                       ) && (
@@ -885,8 +965,10 @@ function AgendaAutorizada({ gestion, perfil }) {
   }
   async function guardar(entrada) {
     await gestion.guardar(entrada);
+    if (entrada.accion === "adelantar") setFecha(fechaCordoba(entrada.datos.inicio_previsto));
+    if (entrada.accion === "finalizar") setFecha(fechaCordoba(entrada.datos.inicio_real));
     setSeleccion(null);
-    setMensaje("Actividad guardada.");
+    setMensaje(entrada.accion === "adelantar" ? "Visita adelantada. Se conservó el responsable." : "Actividad guardada.");
     setRevision((r) => r + 1);
   }
   function cambiarContexto(fn) {
@@ -895,6 +977,7 @@ function AgendaAutorizada({ gestion, perfil }) {
     setMensaje("");
     fn();
   }
+  const colores = coloresEquipo(equipo);
   return (
     <div className="agenda-pagina">
       <header className="mb-4">
@@ -1027,9 +1110,9 @@ function AgendaAutorizada({ gestion, perfil }) {
             <p className="small mt-3 mb-0">
               Actualización cada 30 segundos y al volver a la ventana.{" "}
               {actualizacion && `Última consulta: ${mostrar(actualizacion)}.`}{" "}
-              Los recordatorios aparecen en la campana con la plataforma
-              abierta, desde 30 minutos antes y hasta 24 horas después. No se
-              envían avisos externos.
+              La campana avisa al asignar o adelantar una visita técnica.
+              Los recordatorios aparecen desde 30 minutos antes y hasta 24 horas
+              después. No se envían avisos externos.
             </p>
           </details>
         </div>
@@ -1072,6 +1155,7 @@ function AgendaAutorizada({ gestion, perfil }) {
           {dias.map((dia) => (
             <TimelineDia
               key={dia}
+              colores={colores}
               filas={filas}
               dia={dia}
               ahora={ahora}

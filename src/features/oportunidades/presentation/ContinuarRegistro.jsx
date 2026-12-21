@@ -60,6 +60,7 @@ export function ContinuarRegistro({ registro, gestion, perfil, presentar }) {
       : {
           atencion: (
             <AtencionProspecto
+              nombreProspecto={registro.nombre}
               atencion={contexto.atencion}
               perfil={perfil}
               gestion={gestion}

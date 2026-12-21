@@ -371,11 +371,11 @@ export function PanelRendimiento({
               <ul>
                 {detalle.filas.map((f) => (
                   <li key={`${f.id}-${f.ciclo}`}>
-                    <Link to={`/cotizaciones?id=${f.id}`}>
+                    <Link to={f.directa ? `/agenda?id=${f.id}` : `/cotizaciones?id=${f.id}`}>
                       {f.nombre} · {f.necesidad}
                     </Link>{" "}
                     · Ciclo {f.ciclo} · {origenes[f.origen]} ·{" "}
-                    {f.resultado === "ganar"
+                    {f.resultado === "no_vendida" ? "No vendida" : f.resultado === "ganar"
                       ? "Ganada"
                       : f.resultado === "perder"
                         ? "Perdida"

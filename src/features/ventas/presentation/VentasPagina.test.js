@@ -107,6 +107,16 @@ test("ventas: período histórico explícito, sin inventar cierre y enlace unifi
   assert.ok(html.includes('href="/cotizaciones?id=caso"'));
   assert.ok(html.includes("Persona &lt;prueba&gt;"));
 });
+test("ventas: presenta importes, equipos y motivos de Agenda sin inventar enlaces a cotizaciones", () => {
+  const fila = (resultado_visita) => dibujar(createElement("table", null, createElement("tbody", null,
+    createElement(FilasVentas, { filas: [{ id: "v", actividad_id: "v", directa: true, resultado_visita }] }))));
+  const vendida = fila({estado: "vendida", instalado: "Alarma", comodato: "Central", vendido: "Control", precio: "1000.50", mensualidad: "850"});
+  for (const dato of ["Central", "Control", "Alarma", "1.000,50", "850,00", "/agenda?id=v"]) assert.ok(vendida.includes(dato));
+  assert.doesNotMatch(vendida, /cotizaciones\?id/);
+  const sinVenta = fila({estado: "no_vendida", motivo: "Esperará otro mes"});
+  assert.match(sinVenta, /Esperará otro mes/);
+  assert.doesNotMatch(sinVenta, /Mensualidad/);
+});
 test("ventas: filtros por rol y advertencia de alcance comercial", () => {
   for (const rol of ["administrador", "vendedor", "agente"]) {
     const html = dibujar(

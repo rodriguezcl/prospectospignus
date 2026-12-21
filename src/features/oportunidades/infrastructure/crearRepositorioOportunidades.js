@@ -97,6 +97,12 @@ export function crearRepositorioOportunidades(cliente) {
         p_selecciones: selecciones,
       }),
     atencion: (id) => rpc("atencion_prospecto_039", { p_registro: id }),
+    asignarProspecto: ({ registro, version, vendedor }) =>
+      rpc("asignar_prospecto_050", {
+        p_registro: registro,
+        p_version: version,
+        p_vendedor: vendedor,
+      }),
     tomarProspecto: ({ registro, version, liberar = false }) =>
       rpc("tomar_prospecto_039", {
         p_registro: registro,
@@ -275,7 +281,9 @@ export function crearRepositorioOportunidades(cliente) {
         ...avisos.data.map((n) => ({
           ...n,
           id: "prospecto-" + n.id,
-          destino: "/cotizaciones?atencion=disponibles",
+          destino: n.asignado
+            ? `/prospectos?registro=${n.registro_id}`
+            : "/cotizaciones?atencion=disponibles",
         })),
       ];
     },

@@ -4,6 +4,7 @@ export function crearGestionOportunidades(repositorio, referencias = {}) {
     contactos: repositorio.contactos,
     atencion: repositorio.atencion,
     tomarProspecto: repositorio.tomarProspecto,
+    asignarProspecto: repositorio.asignarProspecto,
     listar: repositorio.listar,
     detalle: repositorio.detalle,
     equipo: repositorio.equipo,

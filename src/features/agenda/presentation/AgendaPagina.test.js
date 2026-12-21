@@ -23,11 +23,11 @@ new Function("require", "module", "exports", compilado.outputFiles[0].text)(
   modulo,
   modulo.exports,
 );
-const { AgendaPagina, FormularioActividad, TimelineDia } = modulo.exports;
+const { AgendaPagina, FormularioActividad, TimelineDia, coloresEquipo } = modulo.exports;
 const render = (componente) =>
   renderToStaticMarkup(createElement(MemoryRouter, null, componente));
 
-test("Todo el equipo combina responsables por horario y mantiene la ejecución personal", async () => {
+test("Todo el equipo distingue responsables por color y permite gestionar las visitas", async () => {
   const dia = "2026-09-30";
   const perfil = { id: "admin", rol: "administrador", activo: true };
   const equipo = [{ id: "v", nombre: "Ana" }, { id: perfil.id, nombre: "Luis" }];
@@ -51,13 +51,19 @@ test("Todo el equipo combina responsables por horario y mantiene la ejecución p
   const rango = { desde: "2026-09-28", hasta: "2026-10-04" };
   const todo = await gestion.consultarVista({ ...rango, perfil, responsable: "" });
   assert.deepEqual(consultas, [{ ...rango, vendedor: null }]);
+  const colores = coloresEquipo(equipo);
+  assert.deepEqual(colores, coloresEquipo([...equipo].reverse()));
+  assert.notEqual(colores.get("v"), colores.get(perfil.id));
   const html = render(createElement(TimelineDia, {
+    colores,
     dia, filas: todo.filas, usuarioId: perfil.id, vendedor: false,
     ahora: new Date(dia + "T10:00:00Z"),
   }));
   assert.match(html, /Luis[\s\S]*Actividad 1[\s\S]*Ana[\s\S]*Actividad 0/);
   assert.equal(html.match(/>Iniciar</g)?.length, 1);
-  assert.equal(html.match(/>Finalizar</g)?.length, 1);
+  assert.equal(html.match(/>Finalizar</g)?.length, 2);
+  assert.equal(html.match(/>Adelantar</g)?.length, 2);
+  for (const color of colores.values()) assert.ok(html.includes("--color-responsable:" + color));
   const individual = await gestion.consultarVista({ ...rango, perfil, responsable: "v" });
   assert.deepEqual(individual.filas, [filas[0]]);
   assert.deepEqual(consultas[1], { ...rango, vendedor: "v" });
@@ -96,7 +102,9 @@ test("la visita técnica muestra el prospecto y puede iniciarla su responsable a
   assert.match(propia, /prospectos\?registro=registro/);
   assert.match(propia, />Iniciar</);
   assert.match(propia, />Finalizar</);
-  assert.doesNotMatch(dibujar("otro"), />Iniciar<|>Finalizar</);
+  assert.doesNotMatch(dibujar("otro"), />Iniciar</);
+  assert.match(dibujar("otro"), />Adelantar</);
+  assert.match(dibujar("otro"), />Finalizar</);
 });
 
 test("agenda: contexto, resultado y asociación opcional sin duplicar prospectos", () => {
@@ -108,6 +116,20 @@ test("agenda: contexto, resultado y asociación opcional sin duplicar prospectos
       }),
     );
   const nueva = formulario("crear");
+  const turno = { estado: "programada", inicio_previsto: "2099-11-20T15:00:00Z" };
+  const adelanto = formulario("adelantar", turno);
+  assert.match(adelanto, /name="inicio_previsto"/);
+  assert.match(adelanto, /max="2099-11-20T11:59"/);
+  assert.match(adelanto, /name="motivo"/);
+  assert.doesNotMatch(adelanto, /name="tipo"|name="vendedor_id"|name="titulo"/);
+  assert.match(formulario("finalizar", turno), /name="inicio_real"[^>]*value=""/);
+  const enCurso = formulario("finalizar", { estado: "en_curso", inicio_real: "2020-09-30T18:30:10Z" });
+  assert.match(enCurso, /Usar la hora actual al guardar/);
+  assert.doesNotMatch(enCurso, /type="checkbox"[^>]*checked/);
+  assert.match(enCurso, /name="fin_real"[^>]*value=""/);
+  assert.match(enCurso, />Vendida</);
+  assert.match(enCurso, />No vendida</);
+  assert.match(formulario("finalizar", { tipo: "visita_tecnica", inicio_real: new Date().toISOString() }), /type="checkbox"[^>]*checked/);
   assert.match(nueva, /Lugar y detalle de la actividad/);
   assert.match(nueva, /Actividad general sin contacto/);
   assert.ok(!nueva.includes('name="resultado"'));
@@ -120,7 +142,7 @@ test("agenda: contexto, resultado y asociación opcional sin duplicar prospectos
   assert.match(directo, /Prospecto asociado a esta actividad/);
   assert.ok(!directo.includes("contacto-interno"));
   for (const accion of ["finalizar", "corregir"]) {
-    const html = formulario(accion, { estado: "realizada" });
+    const html = formulario(accion, { estado: "realizada", tipo: "llamada" });
     assert.match(html, /Resultado de la actividad/);
     assert.match(html, /name="resultado"/);
     assert.match(html, /Para registrar una venta/);

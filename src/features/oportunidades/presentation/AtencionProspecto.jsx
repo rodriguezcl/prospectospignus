@@ -1,7 +1,9 @@
 import { useId, useRef, useState } from "react";
 import { AccionListado } from "../../../shared/ui/AccionListado.jsx";
+import { Modal } from "../../../shared/ui/Modal.jsx";
 
-export function AtencionProspecto({ atencion, perfil, gestion, actualizada }) {
+export function AtencionProspecto({ atencion, perfil, gestion, actualizada, nombreProspecto }) {
+  const [vendedores, mostrarVendedores] = useState(null);
   const [ocupado, ocupar] = useState(false);
   const [error, fallar] = useState("");
   const modal = useRef(null);
@@ -16,6 +18,40 @@ export function AtencionProspecto({ atencion, perfil, gestion, actualizada }) {
     : visitas.length
       ? "Sin vendedor comercial"
       : "Disponible para contactar";
+  async function abrirAsignacion() {
+    ocupar(true);
+    fallar("");
+    mostrarVendedores([]);
+    try {
+      const equipo = await gestion.equipo();
+      const activos = equipo.filter((p) => p.rol === "vendedor");
+      mostrarVendedores(activos.sort((a, b) => a.nombre.localeCompare(b.nombre, "es")));
+      if (!activos.length) fallar("No hay vendedores activos para asignar.");
+    } catch (e) {
+      fallar(e.message);
+    } finally {
+      ocupar(false);
+    }
+  }
+  async function asignar(e) {
+    e.preventDefault();
+    const vendedor = new FormData(e.currentTarget).get("vendedor");
+    ocupar(true);
+    fallar("");
+    try {
+      await gestion.asignarProspecto({
+        registro: atencion.registro_id,
+        version: atencion.version,
+        vendedor,
+      });
+      mostrarVendedores(null);
+      actualizada();
+    } catch (e) {
+      fallar(e.message);
+    } finally {
+      ocupar(false);
+    }
+  }
   async function cambiar(liberar) {
     ocupar(true);
     fallar("");
@@ -56,6 +92,41 @@ export function AtencionProspecto({ atencion, perfil, gestion, actualizada }) {
             ? "Visita técnica asignada"
             : `Visita técnica a cargo de ${visitas.join(", ")}`}
         </small>
+      )}
+      {!atencion.vendedor_id && perfil.rol === "administrador" && nombreProspecto && (
+        <AccionListado
+          texto="Asignar"
+          etiqueta={`Asignar vendedor a ${nombreProspecto}`}
+          aria-haspopup="dialog"
+          className="btn-outline-primary"
+          disabled={ocupado}
+          onClick={abrirAsignacion}
+        />
+      )}
+      {vendedores && (
+        <Modal
+          titulo="Asignar vendedor"
+          ocupado={ocupado}
+          error={error}
+          cerrar={() => { mostrarVendedores(null); fallar(""); }}
+        >
+          <form onSubmit={asignar}>
+            <p>El vendedor recibirá un aviso para contactar a <strong>{nombreProspecto}</strong>.</p>
+            {visitas.length > 0 && <p>Las visitas técnicas conservarán su responsable.</p>}
+            <label className="w-100">
+              Vendedor responsable
+              <select name="vendedor" className="form-select" required disabled={ocupado}>
+                <option value="">{ocupado && !vendedores.length ? "Cargando…" : "Seleccioná un vendedor"}</option>
+                {vendedores.map((v) => <option key={v.id} value={v.id}>{v.nombre}</option>)}
+              </select>
+            </label>
+            <div className="acciones-registro pie-acciones">
+              <button className="btn btn-primary" disabled={ocupado || !vendedores.length}>Asignar</button>
+              <button type="button" className="btn btn-outline-secondary" disabled={ocupado}
+                onClick={() => { mostrarVendedores(null); fallar(""); }}>Cancelar</button>
+            </div>
+          </form>
+        </Modal>
       )}
       {!atencion.vendedor_id && perfil.rol === "vendedor" && (
         <AccionListado
@@ -110,7 +181,7 @@ export function AtencionProspecto({ atencion, perfil, gestion, actualizada }) {
           </div>
         </dialog>
       )}
-      {error && !puedeLiberar && (
+      {error && !puedeLiberar && !vendedores && (
         <p role="alert" className="text-danger mt-2">
           {error}
         </p>

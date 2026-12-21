@@ -8,6 +8,10 @@ function comprobar(error) {
     PROSPECTO_NO_DISPONIBLE:
       "El prospecto ya no está disponible. Buscalo nuevamente.",
     AGENDA_ACCESO: "No tenés permiso para acceder a esta actividad.",
+    AGENDA_RESULTADO: "Elegí Vendida o No vendida y completá los datos del resultado.",
+    AGENDA_NEGOCIACION: "Revisá la negociación vinculada en Cotizaciones. El ciclo o el responsable no permiten confirmar esta venta.",
+    AGENDA_ADELANTO: "Elegí un horario futuro anterior al turno actual.",
+    AGENDA_DUPLICADA: "Ya hay una visita técnica para este prospecto en ese horario.",
     AGENDA_CONFLICTO:
       "La actividad cambió. Cerrá el formulario y actualizá antes de continuar.",
     AGENDA_TRANSICION:

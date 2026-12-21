@@ -290,6 +290,36 @@ test("atención exclusiva: avisos por agente, toma, conflictos, liberación y pr
     ],
   );
   await como(admin);
+  // Adelantar desde Agenda debe actualizar Cotizaciones y dejar un único turno pendiente.
+  await db.exec("begin");
+  const pendientes = async () => (await db.query(
+    "select * from public.actividades_agenda where oportunidad_id=$1 and estado='programada' and origen='visita'", [caso],
+  )).rows;
+  const visitaOriginal = (await pendientes())[0];
+  const antes = new Date(Date.now() + 3600000).toISOString();
+  const opAdelanto = randomUUID();
+  for (let i = 0; i < 2; i++)
+    await db.query("select public.gestionar_actividad_040($1,1,$2,'adelantar',$3)", [
+      visitaOriginal.id, opAdelanto, { inicio_previsto: antes, motivo: "Adelanto a pedido del cliente" },
+    ]);
+  const turnos = await pendientes();
+  assert.equal(turnos.length, 1);
+  assert.equal(turnos[0].vendedor_id, b);
+  assert.equal(turnos[0].inicio_previsto.toISOString(), antes);
+  const actual = (await db.query("select * from public.oportunidades where id=$1", [caso])).rows[0];
+  assert.equal(actual.visita_en.toISOString(), antes);
+  assert.equal(actual.proxima_accion_en.toISOString(), antes);
+  assert.equal(actual.responsable_id, b);
+  await db.query("select public.gestionar_actividad_040($1,1,$2,'finalizar',$3)", [
+    turnos[0].id,randomUUID(),{inicio_real:"2020-10-07T15:00Z",fin_real:"2020-10-07T16:00Z",
+      estado_venta:"vendida",instalado:"Alarma",comodato:"Central",vendido:"Ninguno",precio:"85000",mensualidad:"12000"},
+  ]);
+  const ventas = (await db.query("select public.listar_ventas_concretadas('2020-10-01') r")).rows[0].r;
+  assert.equal(ventas.total,1);
+  assert.equal(ventas.filas[0].id,caso);
+  assert.equal(ventas.filas[0].cerrado_por,b);
+  assert.equal((await db.query("select public.resumen_rendimiento('2020-10-01') r")).rows[0].r.empresa.volumen_inicial,"85000");
+  await db.exec("rollback");
   const casoAntesDelCambio = (
     await db.query("select * from public.oportunidades where id=$1", [caso])
   ).rows[0];

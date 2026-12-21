@@ -1,5 +1,11 @@
 # Constitución arquitectónica de Prospectos Pignus
 
+## Gestión y resultados de visitas (050 y 051)
+
+La 050 agrega asignación comercial de contactos libres por administración y permite adelantar y finalizar visitas conservando al responsable. La 051 guarda el resultado estructurado en la actividad, junto al evento de auditoría. La fecha de inicio real ubica actividades en curso. El fin real determina el período de la venta directa. Ante una visita antigua el formulario exige indicar el fin y evita completar por defecto un intervalo de semanas.
+
+Las ventas sin negociación usan el identificador de la actividad. Las vinculadas se consolidan por oportunidad y ciclo. Las proyecciones privadas alimentan el listado de ventas, el total de Inicio y el rendimiento. La mensualidad se mantiene separada del inicial. Cuando se desconoce el desglose del importe inicial, no se infiere un precio de instalación. La RPC de visitas sin venta filtra por responsable y fecha y conserva el motivo. Las visitas históricas sin clasificación siguen disponibles en Agenda. Aplicar las migraciones en orden antes de publicar la interfaz.
+
 ## Atención y avisos al agendar una visita técnica (048)
 
 La migración 202612210048 complementa 047. En la misma transacción de la visita, un trigger reserva el contacto libre para el vendedor elegido, registra al administrador que lo asignó y marca leídos los avisos de disponibilidad. Se conservan las atenciones previas. Una visita a cargo de administración no la convierte en titular comercial. Se corrigen también visitas pendientes de 047 con un solo responsable vendedor, sin liberación posterior ni seguimiento incompatible. La consulta de atención incluye nombres de responsables técnicos pendientes y reserva los horarios e indicaciones para Agenda.
