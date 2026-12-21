@@ -173,7 +173,7 @@ export function CrearProspecto({
               contexto.atencion &&
               !contexto.atencion.vendedor_id &&
               perfil.rol === "vendedor"
-                ? "Tomá el prospecto con el botón «Tomar prospecto» para preparar la cotización."
+                ? "Elegí Tomar para preparar la cotización."
                 : "Este prospecto no está disponible para que inicies una negociación. Consultá al responsable o a administración."}
             </p>
           ) : (

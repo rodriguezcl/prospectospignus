@@ -143,7 +143,7 @@ export function GraficosResultados({ tablero, administrador, seleccionar }) {
   );
 }
 
-export function TableroInicio({ gestion, perfil, renderRendimiento }) {
+export function TableroInicio({ gestion, perfil, renderRendimiento, accesos }) {
   const [mes, cambiarMes] = useState(() => mesCordoba());
   const [responsable, cambiarResponsable] = useState("");
   const [datos, cambiarDatos] = useState(null);
@@ -236,6 +236,16 @@ export function TableroInicio({ gestion, perfil, renderRendimiento }) {
           </button>
         </div>
       </header>
+      {accesos && (
+        <nav aria-label="Acciones frecuentes" className="accesos-inicio">
+          {accesos.map(({ ruta, titulo, icono }) => (
+            <Link key={ruta} to={ruta}>
+              <i className={"bi " + icono} aria-hidden="true" />
+              {titulo}
+            </Link>
+          ))}
+        </nav>
+      )}
       {renderRendimiento?.({ mes, responsable, revision })}
       <details className="tablero-ayuda">
         <summary>Criterios de captación y pendientes</summary>

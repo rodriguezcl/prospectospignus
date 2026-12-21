@@ -6,16 +6,16 @@ import { useSearchParams } from "react-router-dom";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { estados } from "../domain/circuito.js";
+import { FiltrosCotizaciones } from "./FiltrosCotizaciones.jsx";
 
 export function BandejaCotizaciones({ gestion, perfil, revision }) {
   const [parametros] = useSearchParams();
-  const [atencion, filtrarAtencion] = useState(
-    parametros.get("atencion") || "",
-  );
+  const inicial = parametros.get("atencion") || "";
+  const [atencion, filtrarAtencion] = useState(inicial);
   useEffect(() => {
-    filtrarAtencion(parametros.get("atencion") || "");
+    filtrarAtencion(inicial);
     paginar(0);
-  }, [parametros]);
+  }, [inicial]);
   const [actualizacion, actualizar] = useState(0);
   useEffect(() => {
     const t = setInterval(() => actualizar((n) => n + 1), 30000);
@@ -61,11 +61,6 @@ export function BandejaCotizaciones({ gestion, perfil, revision }) {
   ]);
   return (
     <div className="card card-body">
-      <h2 className="h5">Prospectos para contactar</h2>
-      <p className="small">
-        Tomá el prospecto antes de contactarlo. La reserva es exclusiva y se
-        mantiene hasta liberarla. El listado se actualiza cada 30 segundos.
-      </p>
       <FiltroUbicacionComercial
         valor={ubicacionComercial}
         cambiar={(valor) => {
@@ -73,41 +68,33 @@ export function BandejaCotizaciones({ gestion, perfil, revision }) {
           paginar(0);
         }}
       />
-      <label className="mb-3">
-        Atención
-        <select
-          className="form-select"
-          value={atencion}
-          onChange={(e) => {
-            filtrarAtencion(e.target.value);
-            paginar(0);
-          }}
-        >
-          <option value="">Todos los prospectos</option>
-          <option value="disponibles">Disponibles para contactar</option>
-          <option value="mios">Tomados por mí</option>
-          <option value="tomados">Todos los tomados</option>
-        </select>
-      </label>
-      <form
-        className="d-flex flex-wrap gap-2 align-items-end mb-3"
-        onSubmit={(e) => {
-          e.preventDefault();
-          buscar(new FormData(e.currentTarget).get("nombre") || "");
-          paginar(0);
+      <FiltrosCotizaciones
+        activo={atencion}
+        busqueda={busqueda}
+        buscar={buscar}
+        paginar={paginar}
+        limpiar={() => {
+          filtrarUbicacion("");
+          filtrarAtencion("");
         }}
       >
         <label>
-          Buscar prospecto
-          <input
-            name="nombre"
-            type="search"
-            maxLength={150}
-            className="form-control"
-          />
+          Atención
+          <select
+            className="form-select"
+            value={atencion}
+            onChange={(e) => {
+              filtrarAtencion(e.target.value);
+              paginar(0);
+            }}
+          >
+            <option value="">Todos los prospectos</option>
+            <option value="disponibles">Disponibles para contactar</option>
+            <option value="mios">Tomados por mí</option>
+            <option value="tomados">Todos los tomados</option>
+          </select>
         </label>
-        <button className="btn btn-outline-primary">Buscar</button>
-      </form>
+      </FiltrosCotizaciones>
       {error && <p role="alert">{error}</p>}
       {cargando ? (
         <p role="status">Cargando prospectos y cotizaciones…</p>
@@ -138,6 +125,7 @@ export function BandejaCotizaciones({ gestion, perfil, revision }) {
                       </td>
                       <td data-label="Atención">
                         <AtencionProspecto
+                          nombreProspecto={r.nombre}
                           atencion={r.atencion}
                           perfil={perfil}
                           gestion={gestion}
@@ -180,8 +168,8 @@ export function BandejaCotizaciones({ gestion, perfil, revision }) {
             </div>
             {!lista.filas.length && (
               <p>
-                No hay prospectos con este filtro. Cargalos en Prospectos y
-                aparecerán aquí automáticamente.
+                No encontramos prospectos. Probá otro nombre o limpiá los
+                filtros.
               </p>
             )}
             <div className="d-flex flex-wrap gap-3 align-items-center">

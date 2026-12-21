@@ -16,6 +16,7 @@ import { FormularioOportunidad } from "./FormularioOportunidad.jsx";
 import { PropuestaComercial } from "./PropuestaComercial.jsx";
 import { CrearProspecto } from "./CrearProspecto.jsx";
 import { BandejaCotizaciones } from "./BandejaCotizaciones.jsx";
+import { FiltrosCotizaciones } from "./FiltrosCotizaciones.jsx";
 import { AnularCotizacion } from "./AnularCotizacion.jsx";
 import { ContextoRecuperacion } from "./ContextoRecuperacion.jsx";
 
@@ -125,6 +126,7 @@ export function OportunidadesPagina({
       );
       navegar({
         id: resultado,
+        ...(negociaciones && !soloRecuperacion ? { vista: "negociaciones" } : {}),
         ...(accion === "iniciar_cotizacion" ? { cotizar: "si" } : {}),
       });
       revisar((n) => n + 1);
@@ -155,14 +157,34 @@ export function OportunidadesPagina({
   const opciones = accionesPermitidas(detalle, perfil);
   return (
     <section aria-labelledby="titulo-oportunidades">
+      <header className="cabecera-tarea">
+      <div>
       <h1 id="titulo-oportunidades">
         {soloRecuperacion ? "Recuperación comercial" : "Cotizaciones"}
       </h1>
       <p className="text-muted">
         {soloRecuperacion
           ? "Retomá los casos derivados y registrá la propuesta final."
-          : "Consultá los prospectos disponibles, tomá uno para contactarlo y seguí cada negociación."}
+          : negociaciones ? "Filtrá por etapa y abrí una negociación para continuar el seguimiento o registrar la venta."
+          : perfil.rol === "vendedor" ? "Elegí Tomar antes de contactar al prospecto o abrí una negociación existente."
+          : "Buscá un prospecto para cotizar o abrí una negociación existente."}
       </p>
+      </div>
+      <div className="acciones-cabecera">
+        {!id && !nueva && (
+          <>
+            <Link to={negociaciones && !soloRecuperacion ? "/cotizaciones?vista=negociaciones&nueva=si" : "/cotizaciones?nueva=si"} className="btn btn-primary">
+              Nueva cotización
+            </Link>
+            <Link to="/prospectos?nuevo=1" className="btn btn-outline-secondary">
+              Nuevo prospecto
+            </Link>
+          </>
+        )}
+        <button className="btn btn-outline-secondary" disabled={ocupado || cargando}
+          onClick={() => revisar((n) => n + 1)}>Actualizar</button>
+      </div>
+      </header>
       <details className="detalle-secundario mb-3">
         <summary>Cómo funciona esta bandeja</summary>
         <p>
@@ -184,42 +206,11 @@ export function OportunidadesPagina({
           Disponible para recibir recuperaciones
         </label>
       )}
-      <div className="d-flex flex-wrap gap-2 mb-3">
-        {!id && !nueva && (
-          <>
-            <Link to="/cotizaciones?nueva=si" className="btn btn-primary">
-              Cotizar
-            </Link>
-            <Link
-              to="/prospectos?nuevo=1"
-              className="btn btn-outline-secondary"
-            >
-              Cargar prospecto
-            </Link>
-          </>
-        )}
-        <button
-          className="btn btn-outline-primary"
-          disabled={ocupado}
-          onClick={() => revisar((n) => n + 1)}
-        >
-          Actualizar
-        </button>
-      </div>
-      {!soloRecuperacion && !nueva && !id && (
-        <p>
-          <Link
-            to={
-              negociaciones
-                ? "/cotizaciones"
-                : "/cotizaciones?vista=negociaciones"
-            }
-          >
-            {negociaciones
-              ? "Ver todos los prospectos"
-              : "Filtrar negociaciones por etapa / consultar anuladas"}
-          </Link>
-        </p>
+      {!soloRecuperacion && (
+        <nav className="vistas-listado" aria-label="Vistas de cotizaciones">
+          <Link to="/cotizaciones" aria-current={!negociaciones ? "page" : undefined}>Prospectos</Link>
+          <Link to="/cotizaciones?vista=negociaciones" aria-current={negociaciones ? "page" : undefined}>Negociaciones</Link>
+        </nav>
       )}
       {error && !nueva && !id && (
         <p role="alert" className="alert alert-danger">
@@ -235,7 +226,7 @@ export function OportunidadesPagina({
       {nueva && (
         <Modal
           titulo="Preparar cotización"
-          cerrar={() => navegar({})}
+          cerrar={() => navegar(negociaciones ? { vista: "negociaciones" } : {})}
           ocupado={ocupado}
           error={error}
         >
@@ -246,7 +237,7 @@ export function OportunidadesPagina({
               gestion={gestion}
               registroId={parametros.get("registro")}
               cancelar={
-                <Link className="btn btn-outline-secondary" to={rutaBandeja}>
+                <Link className="btn btn-outline-secondary" to={negociaciones ? "/cotizaciones?vista=negociaciones" : rutaBandeja}>
                   Cancelar
                 </Link>
               }
@@ -560,25 +551,6 @@ export function OportunidadesPagina({
       {negociaciones && (
         <div className="card">
           <div className="card-body">
-            <form
-              className="d-flex flex-wrap align-items-end gap-2 mb-3"
-              onSubmit={(e) => {
-                e.preventDefault();
-                buscar(new FormData(e.currentTarget).get("nombre") || "");
-                paginar(0);
-              }}
-            >
-              <label>
-                Buscar prospecto por nombre
-                <input
-                  type="search"
-                  name="nombre"
-                  className="form-control"
-                  maxLength={150}
-                />
-              </label>
-              <button className="btn btn-outline-primary">Buscar</button>
-            </form>
             <FiltroUbicacionComercial
               valor={ubicacionComercial}
               cambiar={(valor) => {
@@ -586,7 +558,9 @@ export function OportunidadesPagina({
                 paginar(0);
               }}
             />
-            <label className="mb-3">
+            <FiltrosCotizaciones activo={estado !== (soloRecuperacion ? "recuperacion" : "")} busqueda={busqueda} buscar={buscar} paginar={paginar}
+              limpiar={() => { filtrarUbicacion(""); filtrar(soloRecuperacion ? "recuperacion" : ""); }}>
+            <label>
               Filtrar etapa
               <select
                 className="form-select"
@@ -611,6 +585,7 @@ export function OportunidadesPagina({
                   ))}
               </select>
             </label>
+            </FiltrosCotizaciones>
             {perfil.rol === "agente" && soloRecuperacion && (
               <p className="small text-muted">
                 Recuperación es una bandeja común. Solo podés gestionar tus
@@ -654,8 +629,8 @@ export function OportunidadesPagina({
                       <td data-label="Detalle">
                         <AccionListado
                           texto="Abrir"
-                          etiqueta={`Abrir negociación de ${o.nombre}`}
-                          to={`${rutaBandeja}?id=${o.id}`}
+                          etiqueta={`Abrir negociación de ${o.prospectos.nombre}`}
+                          to={`${rutaBandeja}?${soloRecuperacion ? "" : "vista=negociaciones&"}id=${o.id}`}
                         />
                       </td>
                     </tr>
@@ -664,7 +639,7 @@ export function OportunidadesPagina({
               </table>
             </div>
             {!cargando && !lista.filas.length && (
-              <p>No hay prospectos para este filtro.</p>
+              <p>No encontramos negociaciones. Revisá la etapa o limpiá los filtros.</p>
             )}
             <div className="d-flex flex-wrap gap-3 align-items-center">
               <button

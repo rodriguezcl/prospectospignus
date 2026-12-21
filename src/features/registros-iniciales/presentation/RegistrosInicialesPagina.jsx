@@ -1,4 +1,5 @@
 import { Modal } from "../../../shared/ui/Modal.jsx";
+import { FiltrosListado } from "../../../shared/ui/FiltrosListado.jsx";
 import { AccionListado } from "../../../shared/ui/AccionListado.jsx";
 import {
   CampoUbicacionComercial,
@@ -13,6 +14,7 @@ import { IconoAccion } from "../../../shared/ui/IconoAccion.jsx";
 import { VisitaInicial } from "./VisitaInicial.jsx";
 import { VisitaTecnica } from "./VisitaTecnica.jsx";
 
+const sinFiltros = { pagina: 0, busqueda: "", origen: "", autor: "", ubicacion_comercial: "" };
 const fecha = (valor) =>
   new Intl.DateTimeFormat("es-AR", {
     dateStyle: "short",
@@ -28,18 +30,22 @@ export function RegistrosInicialesPagina({
   const seleccionado = parametros.get("registro");
   const nuevo = parametros.get("nuevo") === "1";
   const administrador = perfil?.rol === "administrador";
+  const vendedor = perfil?.rol === "vendedor";
+  const contacto = parametros.get("contacto");
+  const agendar = administrador && parametros.get("agendar") === "1";
+  const retorno = contacto ? { contacto } : agendar ? { agendar: "1" } : {};
   const [catalogos, cambiarCatalogos] = useState({
     origenes: [],
     perfiles: [],
   });
   const [lista, cambiarLista] = useState({ registros: [], total: 0 });
-  const [filtros, cambiarFiltros] = useState({
-    pagina: 0,
-    busqueda: "",
-    origen: "",
-    autor: "",
-    ubicacion_comercial: "",
-  });
+  const [filtros, cambiarFiltros] = useState(sinFiltros);
+  const [texto, escribir] = useState("");
+  useEffect(() => {
+    if (texto === filtros.busqueda) return;
+    const espera = setTimeout(() => cambiarFiltros((f) => ({ ...f, pagina: 0, busqueda: texto })), 300);
+    return () => clearTimeout(espera);
+  }, [texto, filtros.busqueda]);
   const [detalle, cambiarDetalle] = useState(null);
   const [eventos, cambiarEventos] = useState([]);
   const [revision, actualizar] = useState(0);
@@ -114,7 +120,9 @@ export function RegistrosInicialesPagina({
                 gestion.historial(seleccionado),
               ])
             : Promise.resolve(null),
-          gestion.listar(filtros),
+          contacto
+            ? gestion.obtener(contacto).then((r) => ({ registros: [r], total: 1 }))
+            : gestion.listar(filtros),
         ]);
         if (actual !== turno.current) return;
         cambiarCatalogos(catalogo);
@@ -147,6 +155,7 @@ export function RegistrosInicialesPagina({
     gestion,
     perfil?.id,
     administrador,
+    contacto,
     seleccionado,
     nuevo,
     filtros,
@@ -177,10 +186,10 @@ export function RegistrosInicialesPagina({
           ? "Prospecto guardado y visita agendada. El contacto quedó reservado para vos."
           : detalle.version
             ? "Cambios guardados."
-            : "Prospecto guardado. Ya está disponible en Cotizaciones; podés cotizar ahora o continuar después.",
+            : "Prospecto guardado. Ya podés continuar desde sus acciones.",
       );
       marcarModificado(false);
-      cambiarParametros({});
+      cambiarParametros(detalle.version ? retorno : { contacto: detalle.id }, { replace: true });
       actualizar((v) => v + 1);
     } catch (fallo) {
       if (actual === turno.current) cambiarError(fallo.message);
@@ -189,20 +198,33 @@ export function RegistrosInicialesPagina({
       cambiarGuardando(false);
     }
   }
-  function filtrar(evento) {
-    evento.preventDefault();
-    cambiarFiltros({
-      ...filtros,
-      ...Object.fromEntries(new FormData(evento.currentTarget)),
-      pagina: 0,
-    });
+  function limpiar() {
+    escribir("");
+    cambiarFiltros(sinFiltros);
+    cambiarAviso("");
+    if (contacto) cambiarParametros({});
   }
   return (
     <>
-      <EncabezadoPagina
-        titulo="Prospectos"
-        descripcion="Base compartida: todos pueden consultar y editar. La autoría de cada carga se conserva."
-      />
+      <div className="cabecera-tarea">
+        <EncabezadoPagina
+          titulo={agendar ? "Agendar visita técnica" : "Prospectos"}
+          descripcion={agendar ? "Buscá el prospecto y elegí Agendar para indicar el horario y el responsable."
+            : administrador ? "Asigná un vendedor para el contacto o agendá una visita técnica con su propio responsable."
+            : vendedor ? "Elegí Tomar en un prospecto disponible para agendar una visita o cotizar."
+            : "Buscá un contacto para editar sus datos o consultar sus negociaciones."}
+        />
+        <div className="acciones-cabecera">
+          {agendar && <Link className="btn btn-outline-secondary" to="/agenda">Volver a Agenda</Link>}
+          <button className="btn btn-primary" onClick={() => {
+            cambiarAviso("");
+            cambiarParametros({ ...retorno, nuevo: "1" });
+          }}>Nuevo prospecto</button>
+          <button className="btn btn-outline-secondary" disabled={guardando || cargando}
+            onClick={() => actualizar((v) => v + 1)}>Actualizar</button>
+        </div>
+      </div>
+      {contacto && <button className="btn btn-outline-primary mb-3" onClick={limpiar}>Ver todos los prospectos</button>}
       {administrador && paraVisita && (
         <VisitaTecnica
           registro={paraVisita}
@@ -293,31 +315,13 @@ export function RegistrosInicialesPagina({
           )}
         </div>
       )}
-      <div className="d-flex flex-wrap gap-2 mb-3">
-        <button
-          className="btn btn-primary"
-          onClick={() => {
-            cambiarAviso("");
-            cambiarParametros({ nuevo: "1" });
-          }}
-        >
-          Nuevo prospecto
-        </button>
-        <button
-          className="btn btn-outline-secondary"
-          disabled={guardando || cargando}
-          onClick={() => actualizar((v) => v + 1)}
-        >
-          Recargar
-        </button>
-      </div>
       {cargando && !seleccionado && !nuevo && (
         <p role="status">Cargando prospectos…</p>
       )}
       {(seleccionado || nuevo) && (
         <Modal
           titulo={nuevo ? "Nuevo prospecto" : "Editar prospecto"}
-          cerrar={() => cambiarParametros({})}
+          cerrar={() => cambiarParametros(retorno, { replace: true })}
           ocupado={guardando}
           error={error}
         >
@@ -556,6 +560,7 @@ export function RegistrosInicialesPagina({
       {(!error || seleccionado || nuevo) && (
         <section className="card">
           <div className="card-body">
+            {!contacto && <>
             <FiltroUbicacionComercial
               valor={filtros.ubicacion_comercial}
               cambiar={(valor) =>
@@ -566,8 +571,8 @@ export function RegistrosInicialesPagina({
                 }))
               }
             />
-            <form className="row g-2 mb-3" onSubmit={filtrar}>
-              <div className="col-md-4">
+            <FiltrosListado activos={[filtros.origen, filtros.autor].filter(Boolean).length} busqueda={
+              <div>
                 <label htmlFor="buscar-registros" className="form-label">
                   Buscar por nombre
                 </label>
@@ -576,10 +581,13 @@ export function RegistrosInicialesPagina({
                   name="busqueda"
                   className="form-control"
                   maxLength={150}
-                  defaultValue={filtros.busqueda}
+                  type="search"
+                  value={texto}
+                  onChange={(e) => escribir(e.target.value)}
                 />
               </div>
-              <div className="col-md-3">
+            }>
+              <div>
                 <label htmlFor="filtrar-origen" className="form-label">
                   Origen
                 </label>
@@ -587,7 +595,8 @@ export function RegistrosInicialesPagina({
                   id="filtrar-origen"
                   name="origen"
                   className="form-select"
-                  defaultValue={filtros.origen}
+                  value={filtros.origen}
+                  onChange={(e) => cambiarFiltros({ ...filtros, pagina: 0, origen: e.target.value })}
                 >
                   <option value="">Todos</option>
                   {catalogos.origenes.map((o) => (
@@ -597,7 +606,7 @@ export function RegistrosInicialesPagina({
                   ))}
                 </select>
               </div>
-              <div className="col-md-3">
+              <div>
                 <label htmlFor="filtrar-autor" className="form-label">
                   Cargado por
                 </label>
@@ -605,7 +614,8 @@ export function RegistrosInicialesPagina({
                   id="filtrar-autor"
                   name="autor"
                   className="form-select"
-                  defaultValue={filtros.autor}
+                  value={filtros.autor}
+                  onChange={(e) => cambiarFiltros({ ...filtros, pagina: 0, autor: e.target.value })}
                 >
                   <option value="">Todos</option>
                   {catalogos.perfiles.map((p) => (
@@ -615,30 +625,30 @@ export function RegistrosInicialesPagina({
                   ))}
                 </select>
               </div>
-              <div className="col-md-2 align-self-end">
-                <button className="btn btn-outline-primary" type="submit">
-                  Filtrar
-                </button>
-              </div>
-            </form>
-            <p role="status">{lista.total} prospectos</p>
+              <button className="btn btn-outline-secondary" onClick={limpiar}
+                disabled={!texto && !filtros.origen && !filtros.autor && !filtros.ubicacion_comercial}>
+                Limpiar filtros
+              </button>
+            </FiltrosListado>
+            </>}
+            {!cargando && <p role="status">{lista.total} {lista.total === 1 ? "prospecto" : "prospectos"}</p>}
             {!lista.registros.length ? (
-              <p>No hay registros con estos filtros. Podés crear uno nuevo.</p>
+              !cargando && <p>No encontramos prospectos. Probá otro nombre o limpiá los filtros.</p>
             ) : (
-              <div className="table-responsive">
+              <div className="table-responsive" inert={cargando} aria-busy={cargando}>
                 <table className="table tabla-adaptable tabla-prospectos">
-                  <caption>
-                    Ordenados del más reciente al más antiguo. Fechas de
-                    Argentina.
+                  <caption className="visually-hidden">
+                    Prospectos en orden alfabético.
                   </caption>
                   <thead>
                     <tr>
                       <th scope="col">Prospecto</th>
                       <th scope="col">Ubicación</th>
                       <th scope="col">Atención</th>
-                      <th scope="col">Gestión comercial</th>
+                      {!agendar && <th scope="col">Gestión comercial</th>}
                       {administrador && <th scope="col">Visita técnica</th>}
-                      <th scope="col">Contacto</th>
+                      {vendedor && <th scope="col">Visita comercial</th>}
+                      {!agendar && <th scope="col">Contacto</th>}
                     </tr>
                   </thead>
                   <tbody>
@@ -658,15 +668,17 @@ export function RegistrosInicialesPagina({
                         <td data-label="Ubicación">
                           {nombreUbicacionComercial(r.ubicacion_comercial)}
                         </td>
-                        {renderContinuacion?.(r, ({ atencion, acciones }) => (
+                        {renderContinuacion?.(r, ({ atencion, acciones, visita }) => (
                           <>
                             <td data-label="Atención">{atencion}</td>
-                            <td data-label="Gestión comercial">{acciones}</td>
+                            {!agendar && <td data-label="Gestión comercial">{acciones}</td>}
+                            {vendedor && <td data-label="Visita comercial" className="celda-acciones">{visita || "—"}</td>}
                           </>
                         )) || (
                           <>
                             <td data-label="Atención">—</td>
-                            <td data-label="Gestión comercial">—</td>
+                            {!agendar && <td data-label="Gestión comercial">—</td>}
+                            {vendedor && <td data-label="Visita comercial">—</td>}
                           </>
                         )}
                         {administrador && (
@@ -674,6 +686,7 @@ export function RegistrosInicialesPagina({
                             {!r.lote_demostracion && (
                               <AccionListado
                                 texto="Agendar"
+                                className={agendar ? "btn-primary" : "btn-outline-primary"}
                                 etiqueta={`Agendar visita técnica para ${r.nombre}`}
                                 aria-haspopup="dialog"
                                 disabled={guardando}
@@ -685,14 +698,14 @@ export function RegistrosInicialesPagina({
                             )}
                           </td>
                         )}
-                        <td data-label="Contacto" className="celda-acciones">
+                        {!agendar && <td data-label="Contacto" className="celda-acciones">
                           <div className="acciones-registro acciones-contacto">
                             <AccionListado
                               texto="Editar"
                               etiqueta={`Editar ${r.nombre}`}
                               onClick={() => {
                                 cambiarAviso("");
-                                cambiarParametros({ registro: r.id });
+                                cambiarParametros({ ...retorno, registro: r.id });
                               }}
                             />
                             {administrador && !r.lote_demostracion && (
@@ -705,14 +718,14 @@ export function RegistrosInicialesPagina({
                               />
                             )}
                           </div>
-                        </td>
+                        </td>}
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
             )}
-            <nav
+            {!contacto && (lista.total > 20 || filtros.pagina > 0) && <nav
               aria-label="Páginas de registros"
               className="d-flex flex-wrap gap-2 align-items-center"
             >
@@ -735,7 +748,7 @@ export function RegistrosInicialesPagina({
               >
                 Siguiente
               </button>
-            </nav>
+            </nav>}
           </div>
         </section>
       )}

@@ -2,7 +2,7 @@ import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { LayoutComercial } from "../layouts/LayoutComercial.jsx";
 import { InicioPagina } from "../../features/inicio/index.js";
 import { PaginaNoEncontrada } from "../../shared/ui/feedback/PaginaNoEncontrada.jsx";
-import { accesosInicio } from "../navegacion/menu.js";
+import { tareasPara } from "../navegacion/menu.js";
 import { RegistrosInicialesPagina } from "../../features/registros-iniciales/index.js";
 import {
   OportunidadesPagina,
@@ -78,7 +78,7 @@ export function RutasAplicacion() {
             element={
               <InicioPagina
                 key={perfil?.id}
-                accesos={accesosInicio}
+                accesos={tareasPara(perfil.rol)}
                 gestion={resumenInicio}
                 perfil={perfil}
                 renderRendimiento={({ mes, responsable, revision }) => (

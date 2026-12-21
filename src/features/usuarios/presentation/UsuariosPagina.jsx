@@ -6,6 +6,13 @@ import { FormularioGestionCuenta } from "./FormularioGestionCuenta.jsx";
 
 export function UsuariosPagina({ gestion }) {
   const [cuentas, cambiarCuentas] = useState([]);
+  const [busqueda, buscar] = useState("");
+  const normalizar = (valor) => valor.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
+  const palabras = normalizar(busqueda.trim()).split(/\s+/);
+  const visibles = cuentas.filter((c) => {
+    const datos = normalizar([c.nombre, c.correo, c.rol].join(" "));
+    return palabras.every((p) => datos.includes(p));
+  });
   const [cargando, cambiarCargando] = useState(true);
   const [guardando, cambiarGuardando] = useState(false);
   const [error, cambiarError] = useState("");
@@ -89,10 +96,26 @@ export function UsuariosPagina({ gestion }) {
 
   return (
     <>
-      <EncabezadoPagina
-        titulo="Usuarios"
-        descripcion="Creá y administrá las cuentas del equipo y su acceso."
-      />
+      <header className="cabecera-tarea">
+        <EncabezadoPagina
+          titulo="Usuarios"
+          descripcion="Creá y administrá las cuentas del equipo y su acceso."
+        />
+        <div className="acciones-cabecera">
+          <button className="btn btn-primary" onClick={() => {
+            cambiarError("");
+            cambiarCreando(true);
+          }}>Crear cuenta</button>
+          <button
+            ref={botonActualizar}
+            className="btn btn-outline-secondary"
+            disabled={cargando || guardando || !!seleccion}
+            onClick={cargar}
+          >
+            Actualizar
+          </button>
+        </div>
+      </header>
       {error && !seleccion && !creando && (
         <div className="alert alert-danger" role="alert">
           {error}
@@ -103,15 +126,6 @@ export function UsuariosPagina({ gestion }) {
           {aviso}
         </div>
       )}
-      <button
-        className="btn btn-primary mb-3"
-        onClick={() => {
-          cambiarError("");
-          cambiarCreando(true);
-        }}
-      >
-        Crear cuenta
-      </button>
       {creando && (
         <Modal
           titulo="Crear cuenta"
@@ -199,16 +213,12 @@ export function UsuariosPagina({ gestion }) {
       )}
       <section className="card">
         <div className="card-body">
-          <div className="d-flex flex-wrap gap-3 justify-content-between align-items-center mb-3">
-            <h2 className="h5 mb-0">Cuentas del equipo</h2>
-            <button
-              ref={botonActualizar}
-              className="btn btn-outline-primary btn-sm"
-              disabled={cargando || guardando || !!seleccion}
-              onClick={cargar}
-            >
-              Actualizar
-            </button>
+          <h2 className="h5">Cuentas del equipo</h2>
+          <div className="filtros-listado">
+            <label>Buscar por nombre, correo o rol
+              <input className="form-control" type="search" value={busqueda} onChange={(e) => buscar(e.target.value)} />
+            </label>
+            <button className="btn btn-outline-secondary" disabled={!busqueda} onClick={() => buscar("")}>Limpiar búsqueda</button>
           </div>
           <details className="detalle-secundario mb-3">
             <summary>Permisos y eliminación de cuentas</summary>
@@ -240,6 +250,8 @@ export function UsuariosPagina({ gestion }) {
             <p role="status">Cargando cuentas…</p>
           ) : cuentas.length === 0 ? (
             <p>No hay cuentas para mostrar.</p>
+          ) : !visibles.length ? (
+            <p role="status">No encontramos cuentas. Probá otro nombre, correo o rol.</p>
           ) : (
             <div className="table-responsive">
               <table className="table tabla-adaptable">
@@ -254,7 +266,7 @@ export function UsuariosPagina({ gestion }) {
                   </tr>
                 </thead>
                 <tbody>
-                  {cuentas.map((cuenta) => (
+                  {visibles.map((cuenta) => (
                     <tr key={cuenta.id}>
                       <td data-label="Nombre">{cuenta.nombre}</td>
                       <td data-label="Correo">{cuenta.correo}</td>

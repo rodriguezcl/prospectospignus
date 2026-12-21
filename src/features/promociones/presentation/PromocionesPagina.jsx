@@ -198,6 +198,8 @@ export function PromocionesPagina({ gestion, perfil }) {
   }
   return (
     <section aria-labelledby="titulo-promociones">
+      <header className="cabecera-tarea">
+      <div>
       <h1 id="titulo-promociones">Promociones</h1>
       <p>
         {admin
@@ -205,20 +207,22 @@ export function PromocionesPagina({ gestion, perfil }) {
           : "Consultá y descargá el material vigente."}{" "}
         Revisá la vigencia y las condiciones antes de ofrecerlo.
       </p>
-      <div className="d-flex flex-wrap gap-2 mb-3">
+      </div>
+      <div className="acciones-cabecera">
         {admin && !nueva && !detalle && (
           <Link to="/promociones?nueva=si" className="btn btn-primary">
             Nueva promoción
           </Link>
         )}
         <button
-          className="btn btn-outline-primary"
+          className="btn btn-outline-secondary"
           disabled={ocupado || cargando}
           onClick={() => revisar((n) => n + 1)}
         >
           Actualizar
         </button>
       </div>
+      </header>
       {error && !nueva && !id && (
         <p className="alert alert-danger" role="alert">
           {error}

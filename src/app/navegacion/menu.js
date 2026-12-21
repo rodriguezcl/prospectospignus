@@ -48,7 +48,11 @@ export const menu = [
     soloAdministrador: true,
     elementos: [
       { ruta: "/usuarios", titulo: "Usuarios", icono: "bi-person-plus-fill" },
-      { ruta: "/productos", titulo: "Catálogo comercial", icono: "bi-box-seam" },
+      {
+        ruta: "/productos",
+        titulo: "Catálogo comercial",
+        icono: "bi-box-seam",
+      },
       { ruta: "/informes", titulo: "Informes", icono: "bi-bar-chart-fill" },
       {
         ruta: "/configuracion",
@@ -76,9 +80,78 @@ export const menu = [
   },
 ];
 
-export const accesosInicio = ["prospectos", "cotizaciones", "ventas"].map(
-  (id) =>
-    menu
-      .flatMap((grupo) => grupo.elementos)
-      .find((elemento) => elemento.ruta === "/" + id),
-);
+export function menuPara(rol) {
+  return menu
+    .filter((grupo) => !grupo.soloAdministrador || rol === "administrador")
+    .map((grupo) => ({
+      ...grupo,
+      elementos: grupo.elementos.filter(
+        (e) => !e.roles || e.roles.includes(rol),
+      ),
+    }));
+}
+
+export function tareasPara(rol) {
+  return [
+    {
+      titulo: "Nuevo prospecto",
+      ruta: "/prospectos?nuevo=1",
+      icono: "bi-person-plus-fill",
+      claves: "crear cargar alta cliente contacto",
+    },
+    ...(rol === "administrador"
+      ? [
+          {
+            titulo: "Agendar visita técnica",
+            ruta: "/prospectos?agendar=1",
+            icono: "bi-calendar-week",
+            claves: "asignar programar responsable",
+          },
+        ]
+      : rol === "vendedor"
+        ? [
+            {
+              titulo: "Agendar visita",
+              ruta: "/agenda?nueva=visita",
+              icono: "bi-calendar-week",
+              claves: "registrar actividad comercial programar",
+            },
+          ]
+        : []),
+    {
+      titulo: "Nueva cotización",
+      ruta: "/cotizaciones?nueva=si",
+      icono: "bi-calculator",
+      claves: "cotizar preparar presupuesto oferta pdf",
+    },
+    {
+      titulo: "Ver negociaciones",
+      ruta: "/cotizaciones?vista=negociaciones",
+      icono: "bi-people-fill",
+      claves: "seguir seguimiento retomar cotizaciones registrar venta anular",
+    },
+  ];
+}
+
+const sinonimos = {
+  "/productos": "marcas productos planes kits precios permisos",
+  "/prospectos": "contactos clientes buscar tomar editar",
+  "/agenda": "visitas finalizar actividades calendario",
+  "/ventas": "vendidas cierres",
+  "/usuarios": "cuentas roles equipo",
+  "/informes": "rendimiento reportes",
+};
+const normalizar = (s) =>
+  s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
+export function buscarDestinos(rol, texto) {
+  const palabras = normalizar(texto).split(/\s+/);
+  const secciones = menuPara(rol)
+    .filter((g) => !g.plegable)
+    .flatMap((g) => g.elementos);
+  return [...tareasPara(rol), ...secciones].filter(
+    ({ titulo, claves, ruta }) => {
+      const indice = normalizar([titulo, claves, sinonimos[ruta]].join(" "));
+      return palabras.every((p) => indice.includes(p));
+    },
+  );
+}

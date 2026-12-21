@@ -2,7 +2,7 @@ import { enfocarPanel } from "../../../shared/ui/enfocarPanel.js";
 import { IconoAccion } from "../../../shared/ui/IconoAccion.jsx";
 import { ordenarAlfabeticamente } from "../../../shared/ui/ordenAlfabetico.js";
 import { useEffect, useRef, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
 import {
   actividadesDelDia,
   diasVista,
@@ -51,7 +51,7 @@ export function FormularioActividad({ seleccion, guardar, cerrar, gestion }) {
     [coincidencias, setCoincidencias] = useState([]),
     [buscando, setBuscando] = useState(false);
   const [vinculo, setVinculo] = useState(
-    a?.registro_id || a?.oportunidad_id || "",
+    a?.registro_id || a?.oportunidad_id || seleccion.contacto?.id || "",
   );
   const [tipoVinculo, setTipoVinculo] = useState(
     a?.oportunidad_id
@@ -61,7 +61,8 @@ export function FormularioActividad({ seleccion, guardar, cerrar, gestion }) {
         : "ninguno",
   );
   const conProspecto = tipoVinculo !== "ninguno";
-  const [elegido, setElegido] = useState(null);
+  const [elegido, setElegido] = useState(seleccion.contacto || null);
+  const [tituloManual, escribirTitulo] = useState(a?.titulo);
   const [busco, setBusco] = useState(false);
   const identidad = useRef(null),
     intento = useRef(null);
@@ -143,7 +144,7 @@ export function FormularioActividad({ seleccion, guardar, cerrar, gestion }) {
   };
   return (
     <Modal
-      titulo={nombres[accion]}
+      titulo={seleccion.contacto && visita && modo === "programada" ? "Agendar visita comercial" : nombres[accion]}
       cerrar={cerrar}
       ocupado={ocupado}
       error={error}
@@ -205,7 +206,8 @@ export function FormularioActividad({ seleccion, guardar, cerrar, gestion }) {
                     minLength={3}
                     maxLength={160}
                     required
-                    defaultValue={a?.titulo || ""}
+                    value={tituloManual ?? (visita && elegido?.nombre ? ("Visita comercial · " + elegido.nombre).slice(0, 160) : "")}
+                    onChange={(e) => escribirTitulo(e.target.value)}
                   />
                 </label>
                 <label className="d-block mb-3">
@@ -493,9 +495,14 @@ export function FormularioActividad({ seleccion, guardar, cerrar, gestion }) {
                 Cotizaciones. Revisá también esa ficha si corresponde.
               </p>
             )}
-            <div className="d-flex flex-wrap gap-2">
-              <button className="btn btn-primary" type="submit">
-                {ocupado ? "Guardando…" : accion === "adelantar" ? "Adelantar visita" : "Guardar actividad"}
+            <div className="acciones-registro pie-acciones">
+              <button className={accion === "cancelar" ? "btn btn-danger" : "btn btn-primary"} type="submit">
+                {ocupado ? "Guardando…" : accion === "adelantar" ? "Adelantar visita"
+                  : accion === "cancelar" ? "Confirmar cancelación"
+                  : accion === "iniciar" ? "Iniciar ahora"
+                  : accion === "finalizar" ? (visita ? "Finalizar visita" : "Finalizar actividad")
+                  : accion === "crear" && visita && modo === "programada" ? "Agendar visita"
+                  : "Guardar actividad"}
               </button>
               <button
                 className="btn btn-outline-secondary"
@@ -726,7 +733,7 @@ export function TimelineDia({
                         n.actividad.estado,
                       ) && (
                         <button
-                          className="btn btn-outline-primary btn-sm"
+                          className={n.actividad.estado === "en_curso" ? "btn btn-primary btn-sm" : "btn btn-outline-primary btn-sm"}
                           onClick={() => seleccionar(n.actividad, "finalizar")}
                         >
                           Finalizar
@@ -744,7 +751,7 @@ export function TimelineDia({
                       n.actividad.estado,
                     ) && (
                       <button
-                        className="btn btn-outline-secondary btn-sm"
+                        className="btn btn-outline-danger btn-sm"
                         onClick={() => seleccionar(n.actividad, "cancelar")}
                       >
                         Cancelar con motivo
@@ -880,7 +887,8 @@ export function AgendaPagina({ gestion, perfil }) {
 }
 function AgendaAutorizada({ gestion, perfil }) {
   const esVendedor = perfil.rol === "vendedor";
-  const [parametros] = useSearchParams(),
+  const { state } = useLocation();
+  const [parametros, cambiarParametros] = useSearchParams(),
     enlace = parametros.get("id");
   const [fecha, setFecha] = useState(fechaCordoba()),
     [semanal, setSemanal] = useState(false),
@@ -898,6 +906,12 @@ function AgendaAutorizada({ gestion, perfil }) {
   const dias = diasVista(fecha, semanal),
     desde = dias[0],
     hasta = dias.at(-1);
+  useEffect(() => {
+    if (!esVendedor || parametros.get("nueva") !== "visita") return;
+    setMensaje("");
+    setSeleccion({ accion: "crear", contacto: state?.contacto });
+    cambiarParametros({}, { replace: true });
+  }, [esVendedor, parametros, state, cambiarParametros]);
   useEffect(() => {
     if (!enlace) return;
     let vigente = true;
@@ -965,10 +979,14 @@ function AgendaAutorizada({ gestion, perfil }) {
   }
   async function guardar(entrada) {
     await gestion.guardar(entrada);
-    if (entrada.accion === "adelantar") setFecha(fechaCordoba(entrada.datos.inicio_previsto));
-    if (entrada.accion === "finalizar") setFecha(fechaCordoba(entrada.datos.inicio_real));
+    const inicio = entrada.datos.inicio_real || entrada.datos.inicio_previsto;
+    if (inicio) setFecha(fechaCordoba(inicio));
     setSeleccion(null);
-    setMensaje(entrada.accion === "adelantar" ? "Visita adelantada. Se conservó el responsable." : "Actividad guardada.");
+    setMensaje(entrada.accion === "adelantar" ? "Visita adelantada. Se conservó el responsable."
+      : entrada.datos.estado_venta === "vendida" ? "Visita finalizada. Podés consultar la venta en Ventas concretadas."
+      : entrada.datos.estado_venta === "no_vendida" ? "Visita finalizada. Consultá el motivo en Ventas concretadas, en la sección de visitas sin venta."
+      : entrada.accion === "crear" && entrada.datos.estado === "programada" ? "Actividad agendada para el " + mostrar(inicio) + "."
+      : "Actividad guardada.");
     setRevision((r) => r + 1);
   }
   function cambiarContexto(fn) {
@@ -980,12 +998,18 @@ function AgendaAutorizada({ gestion, perfil }) {
   const colores = coloresEquipo(equipo);
   return (
     <div className="agenda-pagina">
-      <header className="mb-4">
-        <h1>Agenda{!esVendedor && " · Timeline del equipo"}</h1>
-        <p>
-          Agenda de trabajo compartida con administración. Las actividades son
-          declaradas: no acreditan presencia ni ubicación.
-        </p>
+      <header className="cabecera-tarea">
+        <div>
+          <h1>{esVendedor ? "Mi agenda" : "Agenda del equipo"}</h1>
+          <p>{esVendedor ? "Programá una visita o registrá una actividad." : "Consultá todo el equipo o elegí un responsable."}</p>
+        </div>
+        {esVendedor ? (
+          <button className="btn btn-primary" onClick={() => seleccionar(null, "crear")}>
+            Registrar actividad
+          </button>
+        ) : (
+          <Link className="btn btn-primary" to="/prospectos?agendar=1">Agendar visita técnica</Link>
+        )}
       </header>
       {esVendedor && (
         <details className="detalle-secundario mb-3">
@@ -1002,10 +1026,9 @@ function AgendaAutorizada({ gestion, perfil }) {
             existe, <Link to="/prospectos">buscá el prospecto</Link>.
           </p>
           <p>
-            Para cotizar o registrar una venta,{" "}
-            <Link to="/cotizaciones">abrí su negociación</Link>. Finalizar una
-            actividad no cambia el resultado comercial. Las visitas coordinadas
-            desde Cotizaciones aparecen en Agenda; no las cargues otra vez.
+            Al finalizar una visita, indicá si se vendió y completá los datos
+            del resultado. Podés consultarlo en <Link to="/ventas">Ventas concretadas</Link>.
+            Las visitas coordinadas desde Cotizaciones ya figuran en Agenda.
           </p>
         </details>
       )}
@@ -1054,12 +1077,12 @@ function AgendaAutorizada({ gestion, perfil }) {
                   cambiarContexto(() => setSemanal(e.target.value === "semana"))
                 }
               >
-                <option value="dia">Día · Timeline</option>
+                <option value="dia">Día</option>
                 <option value="semana">Semana · Lunes a domingo</option>
               </select>
             </label>
           </div>
-          <div className="d-flex flex-wrap gap-2 mt-3">
+          <div className="agenda-periodo mt-3">
             <button
               className="btn btn-outline-secondary"
               onClick={() =>
@@ -1093,20 +1116,13 @@ function AgendaAutorizada({ gestion, perfil }) {
             >
               Actualizar
             </button>
-            {esVendedor && !seleccion && (
-              <button
-                className="btn btn-primary"
-                onClick={() => seleccionar(null, "crear")}
-              >
-                Registrar actividad
-              </button>
-            )}
           </div>
           <p className="small mt-3 mb-0" role="status">
             {actualizacion && `Actualizada: ${mostrar(actualizacion)}`}
           </p>
           <details className="detalle-secundario mt-2">
             <summary>Actualización y recordatorios</summary>
+            <p>La agenda se comparte con administración. Las actividades declaradas no acreditan presencia ni ubicación.</p>
             <p className="small mt-3 mb-0">
               Actualización cada 30 segundos y al volver a la ventana.{" "}
               {actualizacion && `Última consulta: ${mostrar(actualizacion)}.`}{" "}

@@ -1,4 +1,10 @@
-export function BarraSuperior({ abierto, alternar, referencia, cuenta }) {
+export function BarraSuperior({
+  abierto,
+  alternar,
+  referencia,
+  cuenta,
+  buscador,
+}) {
   return (
     <header className="barra-superior">
       <button
@@ -12,7 +18,7 @@ export function BarraSuperior({ abierto, alternar, referencia, cuenta }) {
       >
         ☰
       </button>
-      <span>Espacio comercial</span>
+      {buscador || <span>Espacio comercial</span>}
       {cuenta || (
         <span className="badge bg-light-primary">Vista preliminar</span>
       )}

@@ -67,6 +67,22 @@ export function ContinuarRegistro({ registro, gestion, perfil, presentar }) {
               actualizada={() => revisarAtencion((n) => n + 1)}
             />
           ),
+          visita: perfil.rol === "vendedor" &&
+            !registro.lote_demostracion &&
+            contexto.atencion?.vendedor_id === perfil.id && (
+              <AccionListado
+                texto="Agendar"
+                etiqueta={`Agendar visita comercial para ${registro.nombre}`}
+                to="/agenda?nueva=visita"
+                state={{
+                  contacto: {
+                    id: registro.id,
+                    nombre: registro.nombre,
+                    telefono: registro.telefono,
+                  },
+                }}
+              />
+            ),
           acciones: (
             <AccionesNegociaciones
               registro={registro}
@@ -88,6 +104,14 @@ export function ContinuarRegistro({ registro, gestion, perfil, presentar }) {
 export function AccionesNegociaciones({ registro, contexto, perfil }) {
   const selector = useRef(null);
   const accesibles = contexto.casos.filter((c) => c.accesible !== false);
+  if (!accesibles.length && !puedeAtender(contexto.atencion, perfil))
+    return (
+      <small>
+        {perfil.rol === "vendedor" && !contexto.atencion?.vendedor_id
+          ? "Tomá el prospecto para continuar."
+          : "Sin cotizaciones accesibles"}
+      </small>
+    );
   return (
     <div className="acciones-registro acciones-comerciales">
       {accesibles.length === 1 && (
@@ -101,7 +125,7 @@ export function AccionesNegociaciones({ registro, contexto, perfil }) {
       {accesibles.length > 1 && (
         <>
           <AccionListado
-            texto="Ver varias"
+            texto={`Ver cotizaciones (${accesibles.length})`}
             etiqueta={`Ver negociaciones (${accesibles.length})`}
             aria-haspopup="dialog"
             className="btn-primary"

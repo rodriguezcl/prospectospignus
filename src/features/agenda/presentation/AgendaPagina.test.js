@@ -160,6 +160,16 @@ test("agenda: contexto, resultado y asociación opcional sin duplicar prospectos
     /No crea una cotización ni cambia su estado comercial/,
   );
 });
+test("la visita desde Prospectos conserva el contacto y no exige buscar una negociación", () => {
+  const html = render(createElement(FormularioActividad, {
+    seleccion: { accion: "crear", contacto: { id: "r1", nombre: "Prueba", telefono: "123456" } },
+    gestion: {},
+  }));
+  assert.match(html, /Visita comercial · Prueba/);
+  assert.match(html, /Prueba · 123456/);
+  assert.match(html, /Agendar visita/);
+  assert.doesNotMatch(html, /Buscar prospecto por nombre/);
+});
 test("agenda: roles, formulario accesible y planificación no equivale a ejecución", () => {
   for (const rol of ["administrador", "vendedor", "agente"]) {
     const html = render(
@@ -169,7 +179,8 @@ test("agenda: roles, formulario accesible y planificación no equivale a ejecuci
       }),
     );
     assert.equal(html.includes("Registrar actividad"), rol === "vendedor");
-    assert.equal(html.includes("Timeline del equipo"), rol === "administrador");
+    assert.equal(html.includes("Agenda del equipo"), rol === "administrador");
+    assert.equal(html.includes("/prospectos?agendar=1"), rol === "administrador");
     assert.equal(html.includes("Todo el equipo"), rol === "administrador");
     if (rol === "administrador")
       assert.match(html, /<option value="" selected="">Todo el equipo<\/option>/);

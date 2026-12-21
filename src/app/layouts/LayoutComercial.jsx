@@ -1,23 +1,20 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Outlet, useLocation } from "react-router-dom";
-import { menu } from "../navegacion/menu.js";
+import { menu, menuPara } from "../navegacion/menu.js";
+import { Buscador } from "../navegacion/Buscador.jsx";
 import { MenuLateral } from "../../shared/ui/navegacion/MenuLateral.jsx";
 import { BarraSuperior } from "../../shared/ui/layout/BarraSuperior.jsx";
 import { PiePagina } from "../../shared/ui/layout/PiePagina.jsx";
 import { Link } from "react-router-dom";
 import { CampanaNotificaciones } from "../../shared/ui/notificaciones/CampanaNotificaciones.jsx";
-import { avisos } from "../configuracion/servicios.js";
+import { agenda, avisos } from "../configuracion/servicios.js";
 import { CotizacionDolar } from "../../features/dolar/index.js";
 import {
   consultarDolar,
   crearSeguimientoDolar,
 } from "../../features/dolar/composicion.js";
 import { agregarAvisosDolar } from "../configuracion/agregarAvisosDolar.js";
-import {
-  esAdministrador,
-  BotonTema,
-  useSesion,
-} from "../../features/autenticacion/index.js";
+import { BotonTema, useSesion } from "../../features/autenticacion/index.js";
 
 export function LayoutComercial() {
   const { perfil, acceso } = useSesion();
@@ -39,14 +36,7 @@ export function LayoutComercial() {
   );
   const [errorSalida, cambiarErrorSalida] = useState("");
   const [saliendo, cambiarSaliendo] = useState(false);
-  const menuPermitido = menu
-    .filter((grupo) => !grupo.soloAdministrador || esAdministrador(perfil))
-    .map((grupo) => ({
-      ...grupo,
-      elementos: grupo.elementos.filter(
-        (e) => !e.roles || e.roles.includes(perfil.rol),
-      ),
-    }));
+  const menuPermitido = menuPara(perfil.activo ? perfil.rol : null);
   async function salir() {
     cambiarSaliendo(true);
     cambiarErrorSalida("");
@@ -94,7 +84,7 @@ export function LayoutComercial() {
     document.title = `${actual?.titulo || (ubicacion.pathname === "/mi-cuenta" ? "Mi cuenta" : "Página no encontrada")} · Prospectos Pignus`;
     contenido.current?.focus({ preventScroll: true });
     window.scrollTo(0, 0);
-  }, [ubicacion]);
+  }, [ubicacion.pathname]);
 
   useEffect(() => {
     if (!movil || !abiertoMovil) return;
@@ -158,6 +148,15 @@ export function LayoutComercial() {
       )}
       <main id="main" inert={movil && abierto}>
         <BarraSuperior
+          buscador={
+            perfil.activo && (
+              <Buscador
+                key={perfil.id}
+                rol={perfil.rol}
+                buscar={agenda.prospectos}
+              />
+            )
+          }
           cuenta={
             <div className="cuenta-barra">
               <CotizacionDolar key={perfil.id} consultar={dolar.consultar} />

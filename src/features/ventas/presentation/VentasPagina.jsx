@@ -153,10 +153,9 @@ export function VentasPagina({ gestion, perfil }) {
           Cada caso se cuenta una sola vez.
         </p>
       </details>
-      <div className="d-flex flex-wrap gap-2 mb-3">
+      <div className="vistas-listado" role="group" aria-label="Resultados comerciales">
         {[false, true].map((valor) => (
           <button type="button" key={String(valor)} aria-pressed={sinVenta === valor}
-            className={sinVenta === valor ? "btn btn-primary" : "btn btn-outline-primary"}
             onClick={() => { cambiarVista(valor); cambiarResponsable(""); paginar(0); }}>
             {valor ? "Visitas sin venta" : "Ventas confirmadas"}
           </button>
@@ -164,7 +163,7 @@ export function VentasPagina({ gestion, perfil }) {
       </div>
       <div className="card">
         <div className="card-body">
-          <div className="d-flex flex-wrap gap-3 align-items-end mb-3">
+          <div className="filtros-listado">
             <label>
               {sinVenta ? "Mes de la visita · Córdoba" : "Mes de cierre · Córdoba"}
               <input

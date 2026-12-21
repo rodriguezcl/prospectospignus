@@ -165,23 +165,15 @@ export function ProductosPagina({ gestion }) {
               historial se conserva.
             </div>
           )}
-          {seccion !== "listas" && (
-            <p className="small mb-3">
-              Cada producto tiene su propia lista de referencia: pesos o
-              dólares. Podés cambiarla al editarlo. Los importes finales siempre
-              se muestran en pesos.
-            </p>
-          )}
           <nav
             aria-label="Secciones del catálogo"
-            className="d-flex flex-wrap gap-2 mb-3"
+            className="vistas-listado vistas-catalogo"
           >
             {Object.entries(secciones).map(([id, nombre]) => (
               <button
                 key={id}
                 disabled={ocupado}
                 aria-pressed={seccion === id}
-                className={`btn btn-${seccion === id ? "primary" : "outline-primary"}`}
                 onClick={() => {
                   setSeccion(id);
                   setEdicion(null);
@@ -193,7 +185,7 @@ export function ProductosPagina({ gestion }) {
               </button>
             ))}
           </nav>
-          <div className="d-flex flex-wrap gap-2 mb-3">
+          <div className="acciones-cabecera mb-3">
             {seccion !== "listas" && (
               <button
                 className="btn btn-primary"
@@ -208,14 +200,19 @@ export function ProductosPagina({ gestion }) {
               </button>
             )}
             <button
-              className="btn btn-outline-primary"
+              className="btn btn-outline-secondary"
               disabled={ocupado}
               onClick={actualizar}
             >
               Actualizar
             </button>
-            <span>Versión {catalogo.version}</span>
+            <small className="ms-auto">Versión {catalogo.version}</small>
           </div>
+          {seccion === "productos" && (
+            <p className="small mb-3">
+              En Editar podés elegir pesos o dólares como referencia. Los importes finales se muestran en pesos.
+            </p>
+          )}
           {edicion && (
             <Modal
               titulo={

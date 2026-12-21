@@ -413,7 +413,6 @@ button:focus-visible {
   flex-direction: row;
   flex-wrap: nowrap;
   max-width: 100%;
-  overflow-x: auto;
   padding-block: 0.25rem;
 }
 .btn.accion-listado,
@@ -428,9 +427,13 @@ button:focus-visible {
   line-height: 1.35;
 }
 .acciones-registro.acciones-comerciales > .accion-listado {
-  flex: 0 0 11rem;
-  width: 11rem;
-  overflow-wrap: normal;
+  flex: 1 1 0;
+  min-width: 0;
+  width: auto;
+  max-width: 11rem;
+  height: auto;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .acciones-comerciales:empty {
   display: none;
@@ -517,7 +520,7 @@ button:focus-visible {
 .table-responsive:has(> .tabla-adaptable) {
   container-type: inline-size;
 }
-@container (max-width: 56rem) {
+@container (max-width: 64rem) {
   .orden-tabla-movil {
     display: flex;
     flex-wrap: wrap;
@@ -558,6 +561,7 @@ button:focus-visible {
   .tabla-adaptable > tbody > tr > :last-child,
   .tabla-adaptable td[data-label="Gestión comercial"],
   .tabla-adaptable td[data-label="Visita técnica"],
+  .tabla-adaptable td[data-label="Visita comercial"],
   .tabla-adaptable td[data-label="Atención"],
   .tabla-adaptable td[data-label="Información comercial"],
   .tabla-adaptable td[data-label="Cotizaciones y seguimiento"] {

@@ -6,7 +6,7 @@ import { buildSync } from "esbuild";
 import { createElement as h } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router-dom";
-import { menu } from "../src/app/navegacion/menu.js";
+import { menuPara, buscarDestinos, tareasPara } from "../src/app/navegacion/menu.js";
 
 function cargar(ruta) {
   const resultado = buildSync({
@@ -105,12 +105,7 @@ test("recorrido: alta desde Prospectos ofrece búsqueda, no duplicación de cont
 
 test("simpleza: menú conserva rutas y límites por rol; solo pendientes se pliegan", () => {
   for (const rol of ["administrador", "vendedor", "agente"]) {
-    const grupos = menu
-      .filter((g) => !g.soloAdministrador || rol === "administrador")
-      .map((g) => ({
-        ...g,
-        elementos: g.elementos.filter((e) => !e.roles || e.roles.includes(rol)),
-      }));
+    const grupos = menuPara(rol);
     const html = dibujar(MenuLateral, { grupos, abierto: true });
     assert.equal(html.includes('href="/usuarios"'), rol === "administrador");
     assert.equal(html.includes('href="/productos"'), rol === "administrador");
@@ -123,6 +118,19 @@ test("simpleza: menú conserva rutas y límites por rol; solo pendientes se plie
     );
     assert.ok(!html.includes("<details open"));
     assert.ok(html.includes('href="/prospectos"'));
+  }
+});
+test("el buscador entiende tareas y conserva los límites del menú y de Inicio", () => {
+  for (const rol of ["administrador", "vendedor", "agente"]) {
+    const rutas = (consulta) => buscarDestinos(rol, consulta).map((e) => e.ruta);
+    assert.ok(rutas("COTIZACION nueva").includes("/cotizaciones?nueva=si"));
+    assert.ok(rutas("cargar cliente").includes("/prospectos?nuevo=1"));
+    assert.equal(rutas("precios").includes("/productos"), rol === "administrador");
+    assert.equal(rutas("recuperación").includes("/recuperacion"), rol !== "vendedor");
+    assert.equal(rutas("visita").includes("/agenda?nueva=visita"), rol === "vendedor");
+    assert.equal(rutas("visita").includes("/prospectos?agendar=1"), rol === "administrador");
+    assert.ok(!rutas("").includes("/auditoria"));
+    for (const tarea of tareasPara(rol)) assert.ok(rutas("").includes(tarea.ruta));
   }
 });
 test("simpleza: alta de cuenta a demanda sin perder validación ni gestión", () => {

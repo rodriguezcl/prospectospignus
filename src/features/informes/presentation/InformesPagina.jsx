@@ -151,7 +151,7 @@ export function PanelRendimiento({
   return (
     <section aria-label="Rendimiento comercial" className="rendimiento">
       {!compacto && (
-        <div className="d-flex flex-wrap gap-3 mb-3">
+        <div className="filtros-listado">
           <label>
             Origen
             <select
