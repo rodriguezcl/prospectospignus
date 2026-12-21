@@ -141,6 +141,60 @@ test("derivación preselecciona solo ofertas del ciclo actual y adjunta sus impo
   assert.doesNotMatch(html, /PC-OFRECIDA/);
   assert.match(html, /Pago: credito/);
 });
+test("venta ofrecida resume equipo, pago real y fecha sin pedir transcripción", () => {
+  const html = dibujar({
+    oportunidad: {
+      estado: "cotizacion",
+      ciclo: 1,
+      prospectos: { nombre: "Prueba" },
+      propuestas: [
+        {
+          id: "primera",
+          ciclo: 1,
+          creado_en: new Date().toISOString(),
+          codigo_interno: "P-1234",
+          detalle: {
+            total: "90",
+            abono: null,
+            pago: {
+              medio_saldo: "debito",
+              saldo: "0",
+              efectivo_a_abonar: "90",
+            },
+            conceptos: [
+              {
+                kit: { nombre: "Central" },
+                extras: [
+                  {
+                    nombre: "Sensor",
+                    cantidad: 2,
+                    distribucion: { bonificados: 1 },
+                  },
+                ],
+              },
+            ],
+          },
+        },
+      ],
+    },
+    opciones: ["ganar"],
+  });
+  for (const texto of [
+    "Prueba",
+    "P-1234",
+    "Efectivo",
+    "Central",
+    "Sensor",
+    "1 sin cargo",
+    "Observaciones (opcional)",
+  ])
+    assert.ok(html.includes(texto));
+  assert.match(html, /name="confirmado_en"[^>]*value="\d{4}-/);
+  assert.doesNotMatch(
+    html,
+    /name="condiciones"|[Dd]ébito|debito|cuota\(s\)|Abono sin abono/,
+  );
+});
 test("recuperación exige aceptación/rechazo explícito y no representa instalación", () => {
   const ganada = dibujar({
     oportunidad: { estado: "recuperacion" },

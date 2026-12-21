@@ -44,12 +44,8 @@ export function OportunidadesPagina({
   const [cargando, cargar] = useState(true);
   const [ocupado, ocupar] = useState(false);
   const [apertura, abrirCotizador] = useState(0);
-  const [derivando, abrirDerivacion] = useState(false);
-  const [cerrando, abrirCierre] = useState(false);
-  useEffect(() => abrirCierre(false), [id, revision]);
-  useEffect(() => {
-    abrirDerivacion(false);
-  }, [id]);
+  const [accion, abrirAccion] = useState("");
+  useEffect(() => abrirAccion(""), [id, revision]);
   useEffect(() => abrirCotizador(0), [id]);
   const intento = useRef(null);
   const idNuevo = useRef(crypto.randomUUID());
@@ -115,18 +111,26 @@ export function OportunidadesPagina({
         operacion: intento.current.operacion,
       });
       intento.current = null;
-      abrirDerivacion(false);
+      abrirAccion("");
       idNuevo.current = crypto.randomUUID();
       informar(
         accion === "crear"
-          ? "Prospecto creado y visita coordinada. Abrí Preparar cotización para armar la propuesta."
+          ? "Prospecto creado y visita coordinada."
           : accion === "ganar"
             ? "Venta confirmada. Ya aparece en Ventas concretadas para el responsable del cierre y administración."
-            : "Cambio confirmado y guardado en el historial.",
+            : accion === "seguimiento"
+              ? "Próximo contacto guardado."
+              : accion === "reprogramar"
+                ? "Visita guardada en Agenda."
+                : accion === "derivar"
+                  ? "Negociación enviada a Recuperación comercial."
+                  : "Cambios guardados.",
       );
       navegar({
         id: resultado,
-        ...(negociaciones && !soloRecuperacion ? { vista: "negociaciones" } : {}),
+        ...(negociaciones && !soloRecuperacion
+          ? { vista: "negociaciones" }
+          : {}),
         ...(accion === "iniciar_cotizacion" ? { cotizar: "si" } : {}),
       });
       revisar((n) => n + 1);
@@ -155,42 +159,95 @@ export function OportunidadesPagina({
     equipo.find((p) => p.id === id)?.nombre ||
     (id ? "Participante histórico" : "Pendiente de asignación");
   const opciones = accionesPermitidas(detalle, perfil);
+  const ofrecida = detalle?.propuestas?.some((p) => p.ciclo === detalle.ciclo);
+  const visitas = detalle?.atencion?.visitas || [];
+  const vinculada = visitas.find(
+    (v) =>
+      v.oportunidad_id === id &&
+      v.ciclo === detalle?.ciclo &&
+      v.tipo === "visita",
+  );
+  const secundarias = ofrecida
+    ? opciones.filter(
+        (a) => !["ganar", "seguimiento", "derivar", "reprogramar"].includes(a),
+      )
+    : opciones;
+  const previas = visitas.filter(
+    (v) =>
+      !v.oportunidad_id &&
+      v.tipo === "visita" &&
+      v.vendedor_id === detalle?.responsable_id,
+  );
+  async function vincular(visita) {
+    ocupar(true);
+    fallar("");
+    try {
+      await gestion.vincularVisita(visita, detalle);
+      informar("Visita vinculada. Se conservan el horario y el responsable.");
+      revisar((n) => n + 1);
+    } catch (e) {
+      fallar(e.message);
+    } finally {
+      ocupar(false);
+    }
+  }
+  function cerrarAccion() {
+    abrirAccion("");
+    fallar("");
+  }
   return (
     <section aria-labelledby="titulo-oportunidades">
       <header className="cabecera-tarea">
-      <div>
-      <h1 id="titulo-oportunidades">
-        {soloRecuperacion ? "Recuperación comercial" : "Cotizaciones"}
-      </h1>
-      <p className="text-muted">
-        {soloRecuperacion
-          ? "Retomá los casos derivados y registrá la propuesta final."
-          : negociaciones ? "Filtrá por etapa y abrí una negociación para continuar el seguimiento o registrar la venta."
-          : perfil.rol === "vendedor" ? "Elegí Tomar antes de contactar al prospecto o abrí una negociación existente."
-          : "Buscá un prospecto para cotizar o abrí una negociación existente."}
-      </p>
-      </div>
-      <div className="acciones-cabecera">
-        {!id && !nueva && (
-          <>
-            <Link to={negociaciones && !soloRecuperacion ? "/cotizaciones?vista=negociaciones&nueva=si" : "/cotizaciones?nueva=si"} className="btn btn-primary">
-              Nueva cotización
-            </Link>
-            <Link to="/prospectos?nuevo=1" className="btn btn-outline-secondary">
-              Nuevo prospecto
-            </Link>
-          </>
-        )}
-        <button className="btn btn-outline-secondary" disabled={ocupado || cargando}
-          onClick={() => revisar((n) => n + 1)}>Actualizar</button>
-      </div>
+        <div>
+          <h1 id="titulo-oportunidades">
+            {soloRecuperacion ? "Recuperación comercial" : "Cotizaciones"}
+          </h1>
+          <p className="text-muted">
+            {soloRecuperacion
+              ? "Retomá los casos derivados y registrá la propuesta final."
+              : negociaciones
+                ? "Filtrá por etapa y abrí una negociación para continuar el seguimiento o registrar la venta."
+                : perfil.rol === "vendedor"
+                  ? "Elegí Tomar antes de contactar al prospecto o abrí una negociación existente."
+                  : "Buscá un prospecto para cotizar o abrí una negociación existente."}
+          </p>
+        </div>
+        <div className="acciones-cabecera">
+          {!id && !nueva && (
+            <>
+              <Link
+                to={
+                  negociaciones && !soloRecuperacion
+                    ? "/cotizaciones?vista=negociaciones&nueva=si"
+                    : "/cotizaciones?nueva=si"
+                }
+                className="btn btn-primary"
+              >
+                Nueva cotización
+              </Link>
+              <Link
+                to="/prospectos?nuevo=1"
+                className="btn btn-outline-secondary"
+              >
+                Nuevo prospecto
+              </Link>
+            </>
+          )}
+          <button
+            className="btn btn-outline-secondary"
+            disabled={ocupado || cargando}
+            onClick={() => revisar((n) => n + 1)}
+          >
+            Actualizar
+          </button>
+        </div>
       </header>
       <details className="detalle-secundario mb-3">
         <summary>Cómo funciona esta bandeja</summary>
         <p>
-          Una ficha por necesidad comercial; un mismo prospecto puede tener
-          varios casos. El historial y las acciones se consultan al abrir la
-          ficha. Ganada significa aceptación comercial, no instalación.
+          Usá una cotización por necesidad. Si el cliente pide cambios, elegí
+          Seguir negociando en la propuesta existente. Cuando la acepte, elegí
+          Registrar venta. La instalación se informa por separado.
         </p>
       </details>
       {perfil.rol === "agente" && (
@@ -208,8 +265,18 @@ export function OportunidadesPagina({
       )}
       {!soloRecuperacion && (
         <nav className="vistas-listado" aria-label="Vistas de cotizaciones">
-          <Link to="/cotizaciones" aria-current={!negociaciones ? "page" : undefined}>Prospectos</Link>
-          <Link to="/cotizaciones?vista=negociaciones" aria-current={negociaciones ? "page" : undefined}>Negociaciones</Link>
+          <Link
+            to="/cotizaciones"
+            aria-current={!negociaciones ? "page" : undefined}
+          >
+            Prospectos
+          </Link>
+          <Link
+            to="/cotizaciones?vista=negociaciones"
+            aria-current={negociaciones ? "page" : undefined}
+          >
+            Negociaciones
+          </Link>
         </nav>
       )}
       {error && !nueva && !id && (
@@ -217,7 +284,7 @@ export function OportunidadesPagina({
           {error}
         </p>
       )}
-      {mensaje && (
+      {mensaje && !id && !nueva && (
         <p role="status" className="alert alert-success">
           {mensaje}
         </p>
@@ -225,19 +292,34 @@ export function OportunidadesPagina({
       {cargando && <p role="status">Cargando cotizaciones…</p>}
       {nueva && (
         <Modal
-          titulo="Preparar cotización"
-          cerrar={() => navegar(negociaciones ? { vista: "negociaciones" } : {})}
+          titulo="Nueva cotización"
+          cerrar={() =>
+            navegar(negociaciones ? { vista: "negociaciones" } : {})
+          }
           ocupado={ocupado}
           error={error}
         >
           <div className="card-body">
             <CrearProspecto
+              bloquear={ocupar}
+              ofrecida={(id) => {
+                informar("Ofrecimiento registrado.");
+                navegar({ id }, { replace: true });
+                revisar((n) => n + 1);
+              }}
               enModal
               key={parametros.get("registro") || "buscar"}
               gestion={gestion}
               registroId={parametros.get("registro")}
               cancelar={
-                <Link className="btn btn-outline-secondary" to={negociaciones ? "/cotizaciones?vista=negociaciones" : rutaBandeja}>
+                <Link
+                  className="btn btn-outline-secondary"
+                  to={
+                    negociaciones
+                      ? "/cotizaciones?vista=negociaciones"
+                      : rutaBandeja
+                  }
+                >
                   Cancelar
                 </Link>
               }
@@ -251,7 +333,7 @@ export function OportunidadesPagina({
       )}
       {id && !nueva && (
         <Modal
-          titulo="Negociación y cotización"
+          titulo={detalle?.prospectos?.nombre || "Negociación y cotización"}
           cerrar={() =>
             navegar(
               soloRecuperacion
@@ -275,47 +357,66 @@ export function OportunidadesPagina({
             detalle && (
               <div className="card-body">
                 <h2 className="h4">
-                  {detalle.prospectos.nombre} · {estados[detalle.estado]}
+                  {detalle.estado === "cotizacion"
+                    ? ofrecida ? "Propuesta presentada" : "Cotización en preparación"
+                    : estados[detalle.estado]}
                 </h2>
                 <p>
                   {detalle.prospectos.telefono} · {detalle.prospectos.direccion}
                 </p>
                 <p>{detalle.necesidad}</p>
-                {derivando && opciones.includes("derivar") && (
+                {accion && opciones.includes(accion) && (
                   <Modal
-                    titulo="Derivar a Recuperación comercial"
-                    cerrar={() => abrirDerivacion(false)}
+                    titulo={
+                      accion === "reprogramar" && vinculada
+                        ? "Reprogramar visita"
+                        : acciones[accion]
+                    }
+                    cerrar={cerrarAccion}
                     ocupado={ocupado}
                     error={error}
                   >
-                    <h3 className="h5">Derivar a Recuperación comercial</h3>
-                    {detalle.propuestas?.some(
-                      (p) => p.ciclo === detalle.ciclo,
-                    ) ? (
-                      <FormularioOportunidad
-                        oportunidad={detalle}
-                        perfil={perfil}
-                        equipo={equipo}
-                        opciones={["derivar"]}
-                        guardar={guardar}
-                        ocupado={ocupado}
-                      />
-                    ) : (
-                      <p>
-                        Primero elegí la oferta presentada al prospecto y
-                        marcala como <strong>Ofrecida</strong> en el cotizador.
-                        Así el agente recibirá los precios y condiciones
-                        exactos.
-                      </p>
-                    )}
-                    <button
-                      type="button"
-                      className="btn btn-outline-secondary mt-2"
-                      disabled={ocupado}
-                      onClick={() => abrirDerivacion(false)}
-                    >
-                      Volver al cotizador
-                    </button>
+                    {accion === "reprogramar" &&
+                      !vinculada &&
+                      previas.length > 0 && (
+                        <section className="mb-3">
+                          <h3 className="h6">¿Ya coordinaste esta visita?</h3>
+                          {previas.map((v) => (
+                            <button
+                              key={v.id}
+                              type="button"
+                              disabled={ocupado}
+                              className="btn btn-outline-primary me-2 mb-2"
+                              onClick={() => vincular(v)}
+                            >
+                              Vincular visita del {mostrarFecha(v.inicio)}
+                            </button>
+                          ))}
+                          <p>Si es otra visita, elegí un horario nuevo.</p>
+                        </section>
+                      )}
+                    <FormularioOportunidad
+                      oportunidad={detalle}
+                      perfil={perfil}
+                      equipo={equipo}
+                      tituloAccion={
+                        accion === "reprogramar" && vinculada
+                          ? "Reprogramar visita"
+                          : undefined
+                      }
+                      opciones={[accion]}
+                      guardar={guardar}
+                      ocupado={ocupado}
+                      accionSecundaria={
+                        <button
+                          type="button"
+                          className="btn btn-outline-secondary"
+                          onClick={cerrarAccion}
+                        >
+                          Cancelar
+                        </button>
+                      }
+                    />
                   </Modal>
                 )}
                 <ContextoRecuperacion oportunidad={detalle} />
@@ -353,31 +454,6 @@ export function OportunidadesPagina({
                     historial conserva el resultado original del mes.
                   </p>
                 )}
-                {cerrando && opciones.includes("ganar") && (
-                  <Modal
-                    titulo="Registrar venta"
-                    cerrar={() => abrirCierre(false)}
-                    ocupado={ocupado}
-                    error={error}
-                  >
-                    <h3 className="h5">Registrar venta</h3>
-                    <FormularioOportunidad
-                      oportunidad={detalle}
-                      perfil={perfil}
-                      equipo={equipo}
-                      opciones={["ganar"]}
-                      guardar={guardar}
-                      ocupado={ocupado}
-                    />
-                    <button
-                      type="button"
-                      className="btn btn-outline-secondary align-self-start"
-                      onClick={() => abrirCierre(false)}
-                    >
-                      Volver al cotizador
-                    </button>
-                  </Modal>
-                )}
                 <AtencionProspecto
                   atencion={detalle.atencion}
                   perfil={perfil}
@@ -392,26 +468,71 @@ export function OportunidadesPagina({
                   equipo={equipo}
                   abierto={true}
                   apertura={apertura}
+                  bloquear={ocupar}
                   derivar={
                     opciones.includes("derivar")
-                      ? () => abrirDerivacion(true)
+                      ? () => abrirAccion("derivar")
                       : undefined
                   }
                   registrarVenta={
                     opciones.includes("ganar")
-                      ? () => {
-                          abrirDerivacion(false);
-                          abrirCierre(true);
-                        }
+                      ? () => abrirAccion("ganar")
                       : undefined
                   }
+                  accionesSeguimiento={
+                    <>
+                      {opciones.includes("reprogramar") &&
+                        (vinculada ? (
+                          <Link
+                            className="btn btn-outline-primary"
+                            to={`/agenda?id=${vinculada.id}`}
+                          >
+                            Ver visita
+                          </Link>
+                        ) : (
+                          <button
+                            type="button"
+                            className="btn btn-outline-primary"
+                            onClick={() => abrirAccion("reprogramar")}
+                          >
+                            {previas.length
+                              ? "Vincular o agendar visita"
+                              : "Agendar visita"}
+                          </button>
+                        ))}
+                      {opciones.includes("seguimiento") && (
+                        <button
+                          type="button"
+                          className="btn btn-outline-primary"
+                          onClick={() => abrirAccion("seguimiento")}
+                        >
+                          Agendar seguimiento
+                        </button>
+                      )}
+                    </>
+                  }
                   actualizada={() => {
-                    informar("Propuesta ofrecida guardada.");
+                    abrirCotizador(0);
+                    informar("Ofrecimiento registrado.");
                     revisar((n) => n + 1);
                   }}
                 />
                 <details className="my-3">
-                  <summary>Datos de seguimiento y responsables</summary>
+                  <summary>
+                    {vinculada?.origen === "visita" &&
+                    opciones.includes("reprogramar")
+                      ? "Reprogramar visita y ver datos de seguimiento"
+                      : "Datos de seguimiento y responsables"}
+                  </summary>
+                  {vinculada?.origen === "visita" &&
+                    opciones.includes("reprogramar") && (
+                      <button
+                        className="btn btn-outline-primary mb-3"
+                        onClick={() => abrirAccion("reprogramar")}
+                      >
+                        Reprogramar visita del {mostrarFecha(vinculada.inicio)}
+                      </button>
+                    )}
                   <dl>
                     <dt>Ciclo comercial</dt>
                     <dd>{detalle.ciclo || 1}</dd>
@@ -477,42 +598,40 @@ export function OportunidadesPagina({
                     </dd>
                   </dl>
                 </details>
-                <details className="my-3">
-                  <summary>
-                    Seguimiento, visitas y cierre de la negociación
-                  </summary>
-                  {opciones.length ? (
+                {!!secundarias.length && (
+                  <details className="my-3">
+                    <summary>
+                      {secundarias.length === 1
+                        ? acciones[secundarias[0]]
+                        : ofrecida
+                          ? "Otras acciones"
+                          : "Gestionar negociación"}
+                    </summary>
                     <FormularioOportunidad
                       key={`${detalle.id}-${detalle.version}`}
                       oportunidad={detalle}
                       perfil={perfil}
                       equipo={equipo}
-                      opciones={opciones}
+                      opciones={secundarias}
                       guardar={guardar}
                       ocupado={ocupado}
                     />
-                  ) : (
-                    <p>
-                      {detalle.preparacion_compartida
-                        ? "La primera oferta registrada confirma el seguimiento comercial. Respetá la reserva de atención del prospecto."
-                        : "Consulta de solo lectura: el caso está cerrado o pertenece a otro responsable."}
-                    </p>
-                  )}
-                </details>
+                  </details>
+                )}
                 {detalle.puede_anular && (
                   <AnularCotizacion guardar={guardar} ocupado={ocupado} />
                 )}
-                {!detalle.puede_anular &&
-                  perfil.rol === "vendedor" &&
-                  detalle.responsable_id === perfil.id &&
-                  detalle.estado !== "anulada" && (
-                    <p className="small text-muted">
-                      Si esta negociación se cargó por error y ya tiene
-                      actividad, pedí a administración que la anule.
-                    </p>
-                  )}
                 <details className="mt-4">
-                  <summary>Historial · últimos 100 eventos</summary>
+                  <summary>Historial de la negociación</summary>
+                  {!detalle.puede_anular &&
+                    perfil.rol === "vendedor" &&
+                    detalle.responsable_id === perfil.id &&
+                    detalle.estado !== "anulada" && (
+                      <p className="small text-muted">
+                        Si la cargaste por error, pedí a administración que la
+                        anule.
+                      </p>
+                    )}
                   {detalle.eventos.map((e) => (
                     <article className="border-bottom py-3" key={e.id}>
                       <strong>{acciones[e.tipo] || e.tipo}</strong>
@@ -533,9 +652,6 @@ export function OportunidadesPagina({
                     </article>
                   ))}
                 </details>
-                <Link to={rutaBandeja} className="d-inline-block mt-3">
-                  Volver a la bandeja
-                </Link>
               </div>
             )
           )}
@@ -558,33 +674,43 @@ export function OportunidadesPagina({
                 paginar(0);
               }}
             />
-            <FiltrosCotizaciones activo={estado !== (soloRecuperacion ? "recuperacion" : "")} busqueda={busqueda} buscar={buscar} paginar={paginar}
-              limpiar={() => { filtrarUbicacion(""); filtrar(soloRecuperacion ? "recuperacion" : ""); }}>
-            <label>
-              Filtrar etapa
-              <select
-                className="form-select"
-                value={estado}
-                onChange={(e) => {
-                  filtrar(e.target.value);
-                  paginar(0);
-                }}
-              >
-                {!soloRecuperacion && (
-                  <option value="">Todas las etapas accesibles</option>
-                )}
-                <option value="sin_asignar">
-                  Recuperaciones pendientes de asignación
-                </option>
-                {Object.entries(estados)
-                  .filter(([id]) => !soloRecuperacion || id === "recuperacion")
-                  .map(([id, texto]) => (
-                    <option key={id} value={id}>
-                      {texto}
-                    </option>
-                  ))}
-              </select>
-            </label>
+            <FiltrosCotizaciones
+              activo={estado !== (soloRecuperacion ? "recuperacion" : "")}
+              busqueda={busqueda}
+              buscar={buscar}
+              paginar={paginar}
+              limpiar={() => {
+                filtrarUbicacion("");
+                filtrar(soloRecuperacion ? "recuperacion" : "");
+              }}
+            >
+              <label>
+                Filtrar etapa
+                <select
+                  className="form-select"
+                  value={estado}
+                  onChange={(e) => {
+                    filtrar(e.target.value);
+                    paginar(0);
+                  }}
+                >
+                  {!soloRecuperacion && (
+                    <option value="">Todas las etapas accesibles</option>
+                  )}
+                  <option value="sin_asignar">
+                    Recuperaciones pendientes de asignación
+                  </option>
+                  {Object.entries(estados)
+                    .filter(
+                      ([id]) => !soloRecuperacion || id === "recuperacion",
+                    )
+                    .map(([id, texto]) => (
+                      <option key={id} value={id}>
+                        {texto}
+                      </option>
+                    ))}
+                </select>
+              </label>
             </FiltrosCotizaciones>
             {perfil.rol === "agente" && soloRecuperacion && (
               <p className="small text-muted">
@@ -613,7 +739,10 @@ export function OportunidadesPagina({
                         </small>
                         <small className="d-block">{o.necesidad}</small>
                       </td>
-                      <td data-label="Etapa">{estados[o.estado]}</td>
+                      <td data-label="Etapa">
+                        {o.estado === "cotizacion" && o.preparacion_compartida
+                          ? "En preparación" : estados[o.estado]}
+                      </td>
                       <td data-label="Responsable">
                         {o.preparacion_compartida
                           ? "Sin asignar · compartida"
@@ -639,7 +768,10 @@ export function OportunidadesPagina({
               </table>
             </div>
             {!cargando && !lista.filas.length && (
-              <p>No encontramos negociaciones. Revisá la etapa o limpiá los filtros.</p>
+              <p>
+                No encontramos negociaciones. Revisá la etapa o limpiá los
+                filtros.
+              </p>
             )}
             <div className="d-flex flex-wrap gap-3 align-items-center">
               <button

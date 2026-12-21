@@ -1,7 +1,7 @@
 import { validarInteres } from "./interesComercial.js";
 
 export const estados = {
-  cotizacion: "Cotización en preparación",
+  cotizacion: "Cotización",
   anulada: "Anulada por error de carga",
   visita: "Visita coordinada",
   seguimiento: "Seguimiento del vendedor",
@@ -13,12 +13,12 @@ export const acciones = {
   iniciar_cotizacion: "Preparar cotización",
   anular: "Anular por error de carga",
   crear: "Crear prospecto y coordinar visita",
-  reprogramar: "Coordinar o reprogramar visita",
-  seguimiento: "Registrar seguimiento",
+  reprogramar: "Agendar visita",
+  seguimiento: "Agendar seguimiento",
   derivar: "Derivar a recuperación",
   asignar: "Asignar equilibradamente",
   reasignar: "Reasignar responsable",
-  ganar: "Registrar venta concretada · Ganada",
+  ganar: "Registrar venta",
   perder: "Cerrar como Perdida",
   reactivar: "Reactivar oportunidad perdida",
   corregir_perdida: "Corregir pérdida cargada por error (mismo ciclo)",

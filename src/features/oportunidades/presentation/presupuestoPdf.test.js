@@ -110,6 +110,19 @@ test("PDF ofrece todos los pagos y separa incluidos de adicionales sin listas in
   otro.conceptos[0].seleccion.extras = [];
   assert.deepEqual(prepararPresupuesto(otro).secciones[0].adicionales, []);
 });
+test("propuesta final identifica el pago elegido y su importe neto sin otras alternativas",()=>{
+ const entrada=ejemploPresupuesto();
+ const final=prepararPresupuesto({...entrada,final:true});
+ assert.equal(final.pagos.length,1);
+ assert.match(final.pagos[0].detalle,/Redondeo comercial/);
+ assert.match(final.total,/511.363,58/);
+ assert.equal(crearPdfPresupuesto(final).getNumberOfPages(),1);
+ const efectivo=prepararPresupuesto({...entrada,final:true,pago:calcularPago({total:"100",baseEfectivo:"100"})});
+ assert.match(efectivo.pagos[0].nombre,/Efectivo/);
+ assert.doesNotMatch(efectivo.pagos[0].nombre,/Débito|cuota/);
+ assert.match(efectivo.total,/90,00/);
+});
+
 test("PDF rechaza falta de cálculo o cliente y pagina contenido extenso", () => {
   const entrada = ejemploPresupuesto();
   assert.throws(() => prepararPresupuesto({ ...entrada, pago: null }));

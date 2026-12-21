@@ -186,7 +186,7 @@ export function RegistrosInicialesPagina({
           ? "Prospecto guardado y visita agendada. El contacto quedó reservado para vos."
           : detalle.version
             ? "Cambios guardados."
-            : "Prospecto guardado. Ya podés continuar desde sus acciones.",
+            : perfil.rol==="vendedor" ? "Prospecto guardado a tu cargo. Podés agendar una visita o preparar una cotización." : "Prospecto guardado.",
       );
       marcarModificado(false);
       cambiarParametros(detalle.version ? retorno : { contacto: detalle.id }, { replace: true });
@@ -211,7 +211,7 @@ export function RegistrosInicialesPagina({
           titulo={agendar ? "Agendar visita técnica" : "Prospectos"}
           descripcion={agendar ? "Buscá el prospecto y elegí Agendar para indicar el horario y el responsable."
             : administrador ? "Asigná un vendedor para el contacto o agendá una visita técnica con su propio responsable."
-            : vendedor ? "Elegí Tomar en un prospecto disponible para agendar una visita o cotizar."
+            : vendedor ? "Los prospectos que cargás quedan a tu cargo. En los disponibles, elegí Tomar antes de contactar."
             : "Buscá un contacto para editar sus datos o consultar sus negociaciones."}
         />
         <div className="acciones-cabecera">
@@ -305,7 +305,7 @@ export function RegistrosInicialesPagina({
       {aviso && (
         <div className="alert alert-success" role="status">
           {aviso}
-          {visitaGuardada && (
+          {visitaGuardada && perfil.rol === "administrador" && (
             <Link
               className="alert-link d-inline-block ms-2"
               to={`/agenda?id=${visitaGuardada}`}

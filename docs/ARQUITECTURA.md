@@ -384,3 +384,15 @@ El abono mensual se muestra antes de los adicionales en el paso Preparar cotizac
 
 ## Acciones en modales
 Las altas, ediciones y detalles operativos se montan en `shared/ui/Modal`, basado en `dialog.showModal()`. El listado permanece como contexto; los enlaces con parámetros continúan abriendo el detalle correspondiente. El componente contiene el foco, lo devuelve al disparador al cerrar, bloquea el desplazamiento del fondo (incluidos modales anidados), permite Escape y mantiene los errores dentro del diálogo. Durante un guardado se bloquea el cierre. La cabecera queda visible y los formularios largos se desplazan dentro del modal, con límites relativos al viewport móvil. Los filtros, ayudas y navegación principal permanecen en página; los pasos internos del cotizador conservan su secuencia dentro del modal de negociación. No cambia permisos, reglas comerciales ni contratos de persistencia.
+
+## Circuito del vendedor (052)
+
+Aplicar `202612210052_circuito_vendedor.sql` después de 051 y antes del frontend. El alta por 041 reserva automáticamente el contacto para el vendedor que lo crea, también cuando omite la visita. Las altas de agentes mantienen la disponibilidad y los avisos. Las reservas anteriores siguen intactas.
+
+La evaluación de precios previa al primer cálculo exige un vendedor activo a cargo del contacto. La preparación usa el motor de 044 con ese control previo. Al calcular por primera vez se guarda la negociación. El ofrecimiento se confirma recién en el paso 3, con nueva validación del servidor. El presupuesto compara alternativas y la propuesta final detalla únicamente la forma de pago elegida.
+
+El vendedor puede vincular una visita comercial pendiente al ofrecer o al retomar la negociación. La operación controla responsable, contacto, ciclo y versión, conserva el turno y deja auditoría. Las visitas técnicas conservan su responsable independiente. Cuando se declara vendida una visita del contacto con negociaciones disponibles, se elige explícitamente una de ellas o se confirma que se trata de otra venta. El cierre vinculado reutiliza el circuito de 051. Ninguna visita se marca realizada solo por aceptar una oferta.
+
+El seguimiento comercial programado genera un recordatorio de Agenda para el vendedor. Se reemplazan exclusivamente recordatorios pendientes de ese origen al actualizar la próxima acción. Se conservan las actividades manuales y las que ya comenzaron. Los casos históricos duplicados requieren revisión individual.
+
+Las pruebas de integración están en `supabase/tests/circuito-vendedor.test.js`. El [análisis inicial de supervisión](SUPERVISION-VENTAS.md) distingue la actividad operativa de los resultados por fecha de cierre.

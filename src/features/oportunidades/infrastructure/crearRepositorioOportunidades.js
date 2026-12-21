@@ -1,6 +1,10 @@
 function comprobar(error) {
   if (!error) return;
   const mensajes = {
+    AGENDA_DUPLICADA:
+      "Ya tenés una visita para este prospecto a esa hora. Abrila desde Agenda.",
+    AGENDA_NEGOCIACION:
+      "La visita o el responsable cambió. Actualizá la cotización y revisá la visita.",
     AGENDA_CONTACTO_PENDIENTE:
       "El prospecto tiene una actividad pendiente en Agenda. Cancelala o completala antes de liberar o reasignar la atención.",
     PROSPECTO_OCUPADO:
@@ -76,7 +80,7 @@ function comprobar(error) {
   };
   if (["42P01", "PGRST202", "PGRST205"].includes(error.code))
     throw new Error(
-      "Falta activar una migración del circuito comercial en Supabase. Para Prospectos/Cotizaciones se requiere la 041.",
+      "Falta actualizar el circuito comercial en Supabase hasta la migración 052.",
     );
   throw new Error(
     mensajes[error.message] ||
@@ -90,6 +94,19 @@ export function crearRepositorioOportunidades(cliente) {
     return data;
   }
   return {
+    vincularVisita: (visita, caso) =>
+      rpc("vincular_visita_052", {
+        p_visita: visita.id,
+        p_version: visita.version,
+        p_oportunidad: caso.id,
+        p_ciclo: caso.ciclo,
+      }),
+    evaluarPreparacion: (registro, { catalogo, selecciones }) =>
+      rpc("evaluar_preparacion_052", {
+        p_registro: registro,
+        p_catalogo: catalogo,
+        p_selecciones: selecciones,
+      }),
     evaluarSelecciones: ({ oportunidad, catalogo, selecciones }) =>
       rpc("evaluar_selecciones_044", {
         p_oportunidad: oportunidad,

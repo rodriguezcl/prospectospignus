@@ -40,6 +40,7 @@ const hora = (valor) =>
 export function FormularioActividad({ seleccion, guardar, cerrar, gestion }) {
   const { actividad: a, accion } = seleccion;
   const [tipo, setTipo] = useState(a?.tipo || "visita");
+  const [consultandoCasos,consultarCasos]=useState(false);
   const visita = ["visita", "visita_tecnica"].includes(tipo);
   const inicioAnterior = accion === "finalizar" && a?.inicio_real &&
     fechaCordoba(a.inicio_real) < fechaCordoba();
@@ -84,7 +85,7 @@ export function FormularioActividad({ seleccion, guardar, cerrar, gestion }) {
   }
   async function enviar(e) {
     e.preventDefault();
-    if (ocupado) return;
+    if (ocupado || consultandoCasos) return;
     setOcupado(true);
     setError("");
     try {
@@ -444,7 +445,7 @@ export function FormularioActividad({ seleccion, guardar, cerrar, gestion }) {
                   </div>
                 </div>
                 {inicioAnterior && <p className="small">La visita empezó otro día. Indicá cuándo terminó realmente.</p>}
-                {visita && accion !== "corregir" ? <ResultadoVisita /> : (
+                {visita && accion !== "corregir" ? <ResultadoVisita consultar={consultarCasos} gestion={gestion} registro={tipoVinculo === "prospecto" ? vinculo : null} /> : (
                 <>
                 <label className="d-block mb-3">
                   Resultado de la actividad
@@ -496,7 +497,7 @@ export function FormularioActividad({ seleccion, guardar, cerrar, gestion }) {
               </p>
             )}
             <div className="acciones-registro pie-acciones">
-              <button className={accion === "cancelar" ? "btn btn-danger" : "btn btn-primary"} type="submit">
+              <button disabled={consultandoCasos} className={accion === "cancelar" ? "btn btn-danger" : "btn btn-primary"} type="submit">
                 {ocupado ? "Guardando…" : accion === "adelantar" ? "Adelantar visita"
                   : accion === "cancelar" ? "Confirmar cancelación"
                   : accion === "iniciar" ? "Iniciar ahora"
@@ -630,13 +631,13 @@ export function TimelineDia({
                   )}
                   <h3 className="h5 mt-2">{n.actividad.titulo}</h3>
                   <p className="mb-1">
-                    {n.actividad.tipo === "visita_tecnica"
+                    {n.actividad.origen==="seguimiento" ? "Próximo contacto" : n.actividad.tipo === "visita_tecnica"
                       ? "Visita técnica"
                       : tiposActividad[n.actividad.tipo]} ·{" "}
                     {franjaActividad(n.actividad, dia, ahora)}
                   </p>
                   <small className="d-block">
-                    {n.actividad.origen === "visita"
+                    {["visita","seguimiento"].includes(n.actividad.origen)
                       ? "Coordinada desde Cotizaciones"
                       : n.actividad.origen === "prospecto"
                         ? "Asignada desde Prospectos"
@@ -691,9 +692,7 @@ export function TimelineDia({
                         to={`/cotizaciones?id=${n.actividad.oportunidad_id}`}
                       >
                         Abrir negociación
-                        {n.actividad.origen === "visita"
-                          ? " / reprogramar visita"
-                          : ""}
+                        {n.actividad.origen === "visita" && n.actividad.estado==="programada" ? " / datos de seguimiento" : ""}
                       </Link>
                     )}
                   </div>

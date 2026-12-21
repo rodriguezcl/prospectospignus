@@ -11,8 +11,9 @@ const texto = (valor) =>
     .replace(/[\u2010-\u2015]/g, "-");
 export function crearPdfPresupuesto(datos, logo) {
   const doc = new jsPDF({ unit: "mm", format: "a4", compress: true });
+  const tituloDocumento = datos.final ? "Propuesta final" : "Presupuesto";
   doc.setProperties({
-    title: "Presupuesto Pignus",
+    title: tituloDocumento + " Pignus",
     author: "La Garde S.R.L.",
     subject: "Presupuesto comercial",
   });
@@ -28,7 +29,7 @@ export function crearPdfPresupuesto(datos, logo) {
     doc.setFillColor(...tinta);
     doc.triangle(0, 0, 210, 0, 0, 31, "F");
     fuente(20, true, [255, 255, 255]);
-    doc.text("PRESUPUESTO", 16, 18);
+    doc.text(tituloDocumento.toUpperCase(), 16, 18);
     if (logo) {
       const img = doc.getImageProperties(logo);
       doc.addImage(logo, "PNG", 151, 12, 43, (43 * img.height) / img.width);
@@ -40,7 +41,11 @@ export function crearPdfPresupuesto(datos, logo) {
     doc.text("La Garde S.R.L.", 194, 35, { align: "right" });
     if (!primera) {
       fuente(9, true, tinta);
-      doc.text("Presupuesto " + datos.referencia + " - continuación", 16, 43);
+      doc.text(
+        tituloDocumento + " " + datos.referencia + " - continuación",
+        16,
+        43,
+      );
     }
   }
   function espacio(alto) {
@@ -150,7 +155,7 @@ export function crearPdfPresupuesto(datos, logo) {
     for (const c of s.condiciones) parrafo(c, { size: 8, gap: 2 });
   }
   espacio(48);
-  titulo("Formas de pago disponibles");
+  titulo(datos.final ? "Forma de pago elegida" : "Formas de pago disponibles");
   for (const opcion of datos.pagos) {
     fuente(8.5, true);
     const label = doc.splitTextToSize(texto(opcion.nombre), 81);
@@ -189,14 +194,22 @@ export function crearPdfPresupuesto(datos, logo) {
     parrafo(r.condiciones + " · Total: " + r.total, { size: 8, gap: 2 });
   }
   parrafo(
-    "Importes por el pago completo del costo inicial. Podés combinar medios de pago. Abono mensual por separado.",
+    datos.final
+      ? "El abono mensual se paga por separado."
+      : "Importes por el pago completo del costo inicial. Podés combinar medios de pago. Abono mensual por separado.",
     { size: 7.5, gap: 3 },
   );
   espacio(16);
   doc.setFillColor(...tinta);
   doc.rect(16, y - 2, 178, 16, "F");
   fuente(10, true, [255, 255, 255]);
-  doc.text("IMPORTE INICIAL SIN DESCUENTO POR PAGO", 20, y + 8);
+  doc.text(
+    datos.final
+      ? "IMPORTE INICIAL FINAL"
+      : "IMPORTE INICIAL SIN DESCUENTO POR PAGO",
+    20,
+    y + 8,
+  );
   doc.text(datos.total, 190, y + 8, { align: "right" });
   const pages = doc.getNumberOfPages();
   for (let i = 1; i <= pages; i++) {
@@ -227,5 +240,7 @@ export async function descargarPresupuesto(datos) {
       .replace(/[^a-zA-Z0-9 -]/g, "")
       .trim()
       .slice(0, 60) || "cliente";
-  doc.save(`Presupuesto-Pignus-${nombre}-${datos.referencia}.pdf`);
+  doc.save(
+    `${datos.final ? "Propuesta-final" : "Presupuesto"}-Pignus-${nombre}-${datos.referencia}.pdf`,
+  );
 }

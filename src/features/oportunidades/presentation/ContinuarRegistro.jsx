@@ -67,11 +67,19 @@ export function ContinuarRegistro({ registro, gestion, perfil, presentar }) {
               actualizada={() => revisarAtencion((n) => n + 1)}
             />
           ),
-          visita: perfil.rol === "vendedor" &&
+          visita:
+            perfil.rol === "vendedor" &&
             !registro.lote_demostracion &&
-            contexto.atencion?.vendedor_id === perfil.id && (
+            contexto.atencion?.vendedor_id === perfil.id &&
+            (contexto.atencion.visitas?.length ? (
               <AccionListado
-                texto="Agendar"
+                texto="Ver visita"
+                etiqueta={`Ver visita de ${registro.nombre}`}
+                to={`/agenda?id=${contexto.atencion.visitas[0].id}`}
+              />
+            ) : (
+              <AccionListado
+                texto="Agendar visita"
                 etiqueta={`Agendar visita comercial para ${registro.nombre}`}
                 to="/agenda?nueva=visita"
                 state={{
@@ -82,7 +90,7 @@ export function ContinuarRegistro({ registro, gestion, perfil, presentar }) {
                   },
                 }}
               />
-            ),
+            )),
           acciones: (
             <AccionesNegociaciones
               registro={registro}

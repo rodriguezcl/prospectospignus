@@ -1,3 +1,5 @@
+import { resumenPago } from "../../../shared/ui/resumenPago.js";
+import { mostrarFecha } from "../domain/circuito.js";
 import { prepararPresupuesto } from "./presupuestoPdf.js";
 import { ubicacionesMarca, ofertaEnUbicacion } from "../../productos/reglas.js";
 import {
@@ -22,7 +24,7 @@ import { propuestaVencida, vencimientoPropuesta } from "../domain/vigencia.js";
 import { OfertaComercial } from "./OfertaComercial.jsx";
 import { enfocarPanel } from "../../../shared/ui/enfocarPanel.js";
 import { ordenarAlfabeticamente } from "../../../shared/ui/ordenAlfabetico.js";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { PagoOferta } from "./PagoOferta.jsx";
 import { monedaArgentina } from "../../../shared/ui/importe.js";
 import {
@@ -54,7 +56,26 @@ export function PropuestaComercial({
   apertura = 0,
   derivar,
   registrarVenta,
+  preparar,
+  bloquear,
+  accionesSeguimiento,
 }) {
+  const [otroServicio, agregarServicio] = useState(false);
+  const [canal, cambiarCanal] = useState("");
+  const [notas, cambiarNotas] = useState("");
+  const [visitaId, elegirVisita] = useState("");
+  const [revisando, revisar] = useState(false);
+  const registro = preparar ? oportunidad.prospectos.id : null;
+  const evaluador = useMemo(
+    () =>
+      registro
+        ? {
+            evaluarSelecciones: (datos) =>
+              gestion.evaluarPreparacion(registro, datos),
+          }
+        : gestion,
+    [gestion, registro],
+  );
   const [responsableSeguimiento, elegirResponsableSeguimiento] = useState("");
   useEffect(() => {
     if (oportunidad.atencion?.vendedor_id)
@@ -99,7 +120,7 @@ export function PropuestaComercial({
       panel.current
     ) {
       panel.current.open = true;
-      enfocarPanel(panel.current);
+      if (apertura > 0) enfocarPanel(panel.current);
     }
   }, [abierto, apertura, referencias]);
   const [historial, guardarHistorial] = useState([]);
@@ -144,7 +165,7 @@ export function PropuestaComercial({
     telefonicoAnterior,
   ).includes("telefonico");
   const disponibilidadRemota = useDisponibilidadRemota(
-    gestion,
+    evaluador,
     oportunidad.id,
     referencias?.catalogo,
     { familiaId, kitId, subcategoria, nivel, nivelAbono, telefonico },
@@ -154,9 +175,9 @@ export function PropuestaComercial({
   useEffect(() => {
     let vigente = true;
     Promise.all([
-      gestion.catalogo(oportunidad.id),
+      gestion.catalogo(registro ? null : oportunidad.id),
       gestion.condiciones(),
-      gestion.propuestas(oportunidad.id),
+      registro ? [] : gestion.propuestas(oportunidad.id),
     ])
       .then(([catalogo, condiciones, propuestas]) => {
         if (vigente) {
@@ -175,14 +196,14 @@ export function PropuestaComercial({
               ? actual
               : habilitados.find((n) => n !== "catalogo") || "",
           );
-          if (puedeEditar) {
+          if (puedeEditar && !registro) {
             try {
               const b = leerBorrador(
                 window.localStorage,
                 claveBorrador(perfil, oportunidad),
                 { catalogo, condiciones },
               );
-              if (b) {
+              if (b && b.seleccion.kitId) {
                 mostrarRegistro(false);
                 const remoto = requiereEvaluacionRemota(
                   catalogo.datos,
@@ -309,7 +330,22 @@ export function PropuestaComercial({
   });
   useEffect(() => confirmarOfrecida(false), [borrador]);
   useEffect(() => {
-    if (!borradorListo || !puedeEditar || guardada.current) return;
+    if (
+      !borradorListo ||
+      !puedeEditar ||
+      guardada.current ||
+      registro ||
+      (!revisando && historial[0]?.ciclo === oportunidad.ciclo)
+    )
+      return;
+    if (!kitId) {
+      try {
+        window.localStorage.removeItem(claveBorrador(perfil, oportunidad));
+      } catch {
+        /* Sin almacenamiento local. */
+      }
+      return;
+    }
     try {
       window.localStorage.setItem(claveBorrador(perfil, oportunidad), borrador);
     } catch {
@@ -317,7 +353,16 @@ export function PropuestaComercial({
         "Este navegador no permite guardar el borrador. Guardá la propuesta ofrecida antes de salir para conservarla.",
       );
     }
-  }, [borrador, borradorListo, puedeEditar, perfil.id, oportunidad.id]);
+  }, [
+    borrador,
+    borradorListo,
+    puedeEditar,
+    perfil.id,
+    oportunidad.id,
+    registro,
+    revisando,
+    historial,
+  ]);
 
   useEffect(() => {
     if (
@@ -443,10 +488,11 @@ export function PropuestaComercial({
   async function confirmar() {
     fallar("");
     ocupar(true);
+    bloquear?.(true);
     invalidar();
     try {
       const [actualizado, condicionesActuales] = await Promise.all([
-        gestion.catalogo(oportunidad.id),
+        gestion.catalogo(registro ? null : oportunidad.id),
         gestion.condiciones(),
       ]);
       cargarReferencias({
@@ -475,30 +521,48 @@ export function PropuestaComercial({
         throw new Error(
           "Seleccioná un nivel del abono habilitado para tu rol.",
         );
+      let opciones;
       if (requiereEvaluacionRemota(actualizado.datos, kitId)) {
         const seleccion = seleccionParaEvaluar(parametros, extras);
         const [resultado] = await evaluarLotes(
-          gestion,
+          evaluador,
           oportunidad.id,
           actualizado.version,
           [seleccion],
         );
-        generar([alternativaEvaluada(resultado, seleccion)]);
-      } else
-        generar(
-          generarAlternativas({
-            ...parametros,
-            distribucionManual: true,
-            extras: extrasParaCalculo(extras),
-          }),
-        );
-
+        opciones = [alternativaEvaluada(resultado, seleccion)];
+      } else {
+        opciones = generarAlternativas({
+          ...parametros,
+          distribucionManual: true,
+          extras: extrasParaCalculo(extras),
+        });
+      }
+      if (preparar) {
+        await preparar({
+          interes_comercial: {
+            servicios: otroServicio
+              ? [servicio, servicio === "alarma" ? "camaras" : "alarma"]
+              : [servicio],
+            tipo_alarma:
+              servicio === "alarma"
+                ? subcategoria
+                : otroServicio
+                  ? "a_definir"
+                  : null,
+          },
+          canal_contacto: canal,
+          observaciones: notas,
+        });
+      }
+      generar(opciones);
       mostrarConfiguracion(false);
       mostrarRegistro(false);
     } catch (e) {
       fallar(e.message);
     } finally {
       ocupar(false);
+      bloquear?.(false);
     }
   }
   function agregar(opcion) {
@@ -528,6 +592,7 @@ export function PropuestaComercial({
     mostrarErrorPdf("");
     try {
       const datos = prepararPresupuesto({
+        final: incluirPagoElegido,
         oportunidad,
         conceptos,
         catalogo,
@@ -548,6 +613,23 @@ export function PropuestaComercial({
       descargarPdf(false);
     }
   }
+  const hayOferta = historial[0]?.ciclo === (oportunidad.ciclo || 1);
+  const mostrarCotizador =
+    puedeEditar && (!hayOferta || revisando || apertura > 0);
+  const visitas = oportunidad.atencion?.visitas || [];
+  const vinculables = visitas.some(
+    (v) => v.oportunidad_id === oportunidad.id && v.ciclo === oportunidad.ciclo,
+  )
+    ? []
+    : visitas.filter(
+        (v) =>
+          v.tipo === "visita" &&
+          !v.oportunidad_id &&
+          v.vendedor_id ===
+            (oportunidad.responsable_id ||
+              (perfil.rol === "vendedor" ? perfil.id : responsableSeguimiento)),
+      );
+  const visita = vinculables.find((v) => v.id === visitaId);
   async function guardar() {
     if (!pago || !ofrecidaConfirmada) return;
     const entrada = {
@@ -556,6 +638,13 @@ export function PropuestaComercial({
       catalogo: referencias.catalogo.version,
       condiciones: referencias.condiciones.version,
       datos: {
+        ...(visita
+          ? {
+              visita_id: visita.id,
+              visita_version: visita.version,
+              visita_ciclo: oportunidad.ciclo,
+            }
+          : {}),
         ...(oportunidad.preparacion_compartida && perfil.rol === "administrador"
           ? { responsable_seguimiento_id: responsableSeguimiento }
           : {}),
@@ -579,19 +668,13 @@ export function PropuestaComercial({
     if (intento.current?.clave !== clave)
       intento.current = { clave, id: crypto.randomUUID() };
     ocupar(true);
+    bloquear?.(true);
     fallar("");
     try {
       await gestion.guardarPropuesta({ ...entrada, id: intento.current.id });
       guardada.current = true;
       try {
-        window.localStorage.setItem(
-          claveBorrador(perfil, oportunidad),
-          JSON.stringify({
-            ...JSON.parse(borrador),
-            conceptos: [],
-            pago: { baseEfectivo: "0", medioSaldo, cuotas },
-          }),
-        );
+        window.localStorage.removeItem(claveBorrador(perfil, oportunidad));
       } catch {
         /* El guardado del servidor ya fue confirmado. */
       }
@@ -600,6 +683,7 @@ export function PropuestaComercial({
       fallar(e.message);
     } finally {
       ocupar(false);
+      bloquear?.(false);
     }
   }
   return (
@@ -611,22 +695,24 @@ export function PropuestaComercial({
       open={abierto || undefined}
     >
       <summary>
-        {puedeEditar ? "Preparar cotización" : "Consultar cotizaciones"} · kits,
-        adicionales y pago
+        {hayOferta
+          ? "Propuesta y próximos pasos"
+          : puedeEditar
+            ? "Cotización"
+            : "Consultar cotizaciones"}
       </summary>
-      {historial.length > 0 && (
+      {historial.length > 0 && !revisando && (
         <section
           className="border rounded p-3 my-3"
           aria-label="Última propuesta guardada"
         >
           <h3 className="h5">
-            <span className="badge bg-success me-2">Última ofrecida</span>
-            Última propuesta guardada
+            Última propuesta ofrecida
             {historial[0].ciclo !== (oportunidad.ciclo || 1)
               ? " · ciclo anterior"
               : ""}
           </h3>
-          <p className="small">
+          <p className="small mb-2">
             Referencia interna:{" "}
             <strong>
               {historial[0].codigo_interno || historial[0].detalle.codigo}
@@ -664,25 +750,32 @@ export function PropuestaComercial({
               </li>
             ))}
           </ul>
-          <p>
-            Forma de pago: {historial[0].detalle.pago.medio_saldo} ·{" "}
-            {historial[0].detalle.pago.cantidad_cuotas} cuota(s) de{" "}
-            {moneda(historial[0].detalle.pago.cuota)}
-            {historial[0].detalle.pago.cuota !==
-            historial[0].detalle.pago.ultima_cuota
-              ? `; última de ${moneda(historial[0].detalle.pago.ultima_cuota)}`
-              : ""}
-            . Efectivo: {moneda(historial[0].detalle.pago.efectivo_a_abonar)}.
-          </p>
-          <div className="acciones-registro pie-acciones">
+          <p>Forma de pago: {resumenPago(historial[0].detalle.pago)}</p>
+          <div className="acciones-registro pie-acciones acciones-ofrecimiento">
+            {registrarVenta && hayOferta && historial.some(p =>
+              p.ciclo === oportunidad.ciclo && !propuestaVencida(p)
+            ) && (
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={registrarVenta}
+              >
+                Registrar venta
+              </button>
+            )}
             {puedeEditar && (
               <button
                 type="button"
                 className="btn btn-outline-primary"
                 onClick={() => {
+                  revisar(true);
+                  if (avisoBorrador && kitId) {
+                    requestAnimationFrame(() => enfocarPanel(armado.current));
+                    return;
+                  }
                   try {
                     const ultima = historial[0],
-                      c = ultima.detalle.conceptos[0],
+                        c = ultima.detalle.conceptos[0],
                       s = c.seleccion;
                     const item = catalogo.items.find((i) => i.id === s.kit_id);
                     if (!item)
@@ -760,63 +853,66 @@ export function PropuestaComercial({
                   : "Seguir negociando"}
               </button>
             )}
-            {registrarVenta &&
-              historial[0].ciclo === (oportunidad.ciclo || 1) && (
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  onClick={registrarVenta}
-                >
-                  Registrar venta
-                </button>
-              )}
-            {derivar && (
+            {hayOferta && accionesSeguimiento}
+            {hayOferta && derivar && (
               <button
                 type="button"
                 className="btn btn-outline-primary"
                 onClick={derivar}
               >
-                Derivar a Recuperación comercial
+                Derivar a recuperación
               </button>
             )}
           </div>
         </section>
       )}
-      {puedeEditar && (
+      {revisando && (
+        <button
+          type="button"
+          className="btn btn-outline-secondary mb-2"
+          onClick={() => {
+            revisar(false);
+            confirmarOfrecida(false);
+          }}
+        >
+          Volver al ofrecimiento guardado
+        </button>
+      )}
+      {mostrarCotizador && avisoBorrador && (
         <p className="small" role="status">
-          {avisoBorrador || "Borrador guardado en este navegador."}
+          {avisoBorrador}
         </p>
       )}
-      <details className="my-3">
-        <summary>Ayuda para cotizar</summary>
-        <p>
-          Guardar la cotización no confirma una venta. Si el cliente acepta,
-          elegí Registrar venta concretada en «Seguimiento, visitas y cierre de
-          la negociación».
-        </p>
-        {interes?.servicios?.length > 0 && (
-          <p className="small">
-            Servicios de interés:{" "}
-            {interes.servicios
-              .map(
-                (s) =>
-                  serviciosInteres[s] ||
-                  (s === "cerco" ? "Cerco eléctrico (histórico)" : s),
-              )
-              .join(" + ")}
-            . Podés ajustar la cotización según el relevamiento.
+      {mostrarCotizador && (
+        <details className="my-3">
+          <summary>Ayuda para cotizar</summary>
+          <p>
+            Calculá el presupuesto, elegí el pago y registrá lo ofrecido. Cuando
+            el cliente acepte, usá Registrar venta.
           </p>
-        )}
-      </details>
+          {!preparar && interes?.servicios?.length > 0 && (
+            <p className="small">
+              Servicios de interés:{" "}
+              {interes.servicios
+                .map(
+                  (s) =>
+                    serviciosInteres[s] ||
+                    (s === "cerco" ? "Cerco eléctrico (histórico)" : s),
+                )
+                .join(" + ")}
+              . Podés ajustar la cotización según el relevamiento.
+            </p>
+          )}
+        </details>
+      )}
       {error && (
         <p role="alert" className="alert alert-danger">
           {error}
         </p>
       )}
-      {puedeEditar && (
+      {mostrarCotizador && (
         <fieldset disabled={ocupado}>
-          <legend className="h5">Cotizador</legend>
-          {catalogo.tipo_cambio && (
+          {catalogo.tipo_cambio && mostrarArmado && (
             <p className="small">
               Adicionales calculados en pesos con dólar oficial venta:{" "}
               <strong>{moneda(catalogo.tipo_cambio.venta)}</strong>. Fuente:
@@ -919,6 +1015,49 @@ export function PropuestaComercial({
                         ))}
                       </select>
                     </label>
+                  )}
+                  {preparar && (
+                    <details className="col-12">
+                      <summary>
+                        Otro servicio de interés, canal y observaciones
+                        (opcional)
+                      </summary>
+                      <label className="d-block my-2">
+                        <input
+                          type="checkbox"
+                          checked={otroServicio}
+                          onChange={(e) => agregarServicio(e.target.checked)}
+                        />{" "}
+                        También le interesa{" "}
+                        {servicio === "alarma"
+                          ? "instalar cámaras"
+                          : "instalar una alarma"}
+                      </label>
+                      <label className="d-block mb-2">
+                        Medio de contacto
+                        <select
+                          className="form-select"
+                          value={canal}
+                          onChange={(e) => cambiarCanal(e.target.value)}
+                        >
+                          <option value="">Sin indicar</option>
+                          <option value="whatsapp">WhatsApp</option>
+                          <option value="llamada">Llamada</option>
+                          <option value="presencial">Presencial</option>
+                          <option value="correo">Correo electrónico</option>
+                          <option value="otro">Otro</option>
+                        </select>
+                      </label>
+                      <label className="d-block">
+                        Observaciones
+                        <textarea
+                          className="form-control"
+                          maxLength={2000}
+                          value={notas}
+                          onChange={(e) => cambiarNotas(e.target.value)}
+                        />
+                      </label>
+                    </details>
                   )}
                   <label className="col-md-6">
                     Marca
@@ -1314,7 +1453,7 @@ export function PropuestaComercial({
                     if (conceptos.length) cambiarOferta();
                   }}
                 >
-                  2. Presentar propuesta y elegir pago
+                  2. Presupuesto y forma de pago
                   {!!conceptos.length && (mostrarArmado || registrando) && (
                     <button
                       type="button"
@@ -1359,7 +1498,7 @@ export function PropuestaComercial({
                       >
                         {descargandoPdf
                           ? "Generando PDF…"
-                          : "Descargar presupuesto PDF"}
+                          : "Descargar presupuesto"}
                       </button>
                       {errorPdf && (
                         <p role="alert" className="text-danger mt-2">
@@ -1409,7 +1548,7 @@ export function PropuestaComercial({
                           );
                         }}
                       >
-                        Continuar al paso 3: revisar y registrar
+                        Continuar al paso 3
                       </button>
                     </div>
                   </div>
@@ -1433,7 +1572,7 @@ export function PropuestaComercial({
                 mostrarRegistro(true);
               }}
             >
-              3. Revisar y registrar
+              3. Confirmar ofrecimiento
               {!conceptos.length && (
                 <span className="small fw-normal ms-2">
                   Elegí la forma de pago en el paso 2
@@ -1467,7 +1606,7 @@ export function PropuestaComercial({
                   >
                     {descargandoPdf
                       ? "Generando PDF…"
-                      : "Descargar presupuesto PDF"}
+                      : "Descargar propuesta final"}
                   </button>
                   {errorPdf && (
                     <p role="alert" className="text-danger mt-2">
@@ -1508,6 +1647,28 @@ export function PropuestaComercial({
                       </select>
                     </label>
                   ))}
+                {vinculables.length > 0 && (
+                  <label className="d-block mb-3">
+                    ¿Qué visita corresponde a esta cotización?
+                    <select
+                      className="form-select"
+                      value={visitaId}
+                      onChange={(e) => {
+                        elegirVisita(e.target.value);
+                        confirmarOfrecida(false);
+                      }}
+                    >
+                      <option value="">Elegí una opción</option>
+                      {vinculables.map((v) => (
+                        <option key={v.id} value={v.id}>
+                          Vincular visita del {mostrarFecha(v.inicio)} ·{" "}
+                          {v.responsable}
+                        </option>
+                      ))}
+                      <option value="otra">Ninguna, es otra necesidad</option>
+                    </select>
+                  </label>
+                )}
                 <label className="d-block mb-3">
                   <input
                     type="checkbox"
@@ -1531,13 +1692,16 @@ export function PropuestaComercial({
                     disabled={
                       !pago ||
                       !ofrecidaConfirmada ||
+                      (vinculables.length > 0 &&
+                        !visita &&
+                        visitaId !== "otra") ||
                       (oportunidad.preparacion_compartida &&
                         perfil.rol === "administrador" &&
                         !responsableSeguimiento)
                     }
                     onClick={guardar}
                   >
-                    {ocupado ? "Guardando…" : "Registrar ofrecimiento"}
+                    {ocupado ? "Guardando…" : "Confirmar ofrecimiento"}
                   </button>
                 </div>
                 <details className="small mt-3">
@@ -1563,75 +1727,76 @@ export function PropuestaComercial({
           </details>
         </fieldset>
       )}
-      <details className="mt-3">
-        <summary>
-          Historial de ofrecimientos · últimas 20 propuestas accesibles
-        </summary>
-        {!historial.length && <p>Sin propuestas estructuradas accesibles.</p>}
-        {historial.map((p) => (
-          <article key={p.id} className="border-bottom py-3">
-            <span className="badge bg-secondary me-2">
-              Ofrecimiento registrado
-            </span>
-            <strong>{p.codigo_interno || p.detalle.codigo}</strong>
-            <p>
-              Ciclo {p.ciclo} · catálogo {p.catalogo_version} · inicial{" "}
-              {moneda(p.detalle.total)} · abono {moneda(p.detalle.abono)}
-            </p>
-            {Number(p.detalle.redondeo_manual) > 0 && (
-              <p>Redondeo comercial: {moneda(p.detalle.redondeo_manual)}.</p>
-            )}
-            {p.detalle.conceptos.map((c, i) => (
-              <p key={i}>
-                {c.tipo_cambio && (
-                  <span className="d-block">
-                    Adicionales: lista USD · dólar oficial venta{" "}
-                    {moneda(c.tipo_cambio.venta)} ·{" "}
-                    {new Date(c.tipo_cambio.fechaActualizacion).toLocaleString(
-                      "es-AR",
-                      { timeZone: "America/Argentina/Buenos_Aires" },
-                    )}{" "}
-                    (AR).
-                  </span>
-                )}
-                {c.marca || c.familia} ·{" "}
-                {c.modalidad === "plan"
-                  ? "Plan (comodato)"
-                  : c.modalidad === "kit"
-                    ? "Kit (venta directa)"
-                    : ""}{" "}
-                · {c.kit?.nombre || "Cerco"} · {c.seleccion.nivel} ·{" "}
-                {ordenarItemsCotizacion(c.extras, catalogo)
-                  .map(
-                    (e) =>
-                      `${e.cantidad} × ${e.nombre} (${e.distribucion.bonificados || 0} bonificados)${e.propiedad ? ` · ${e.propiedad.comodato} en comodato / ${e.propiedad.cliente} del cliente (${e.propiedad.obsequio} de obsequio)` : ""}`,
-                  )
-                  .join(", ")}
-                {c.extras.flatMap((e) =>
-                  (e.packs || []).map((p) => (
-                    <span className="d-block" key={e.item_id + p.nivel}>
-                      {e.nombre}: {p.packs} pack(s) de 2 · {p.nivel}
-                      {p.individuales ? " + 1 individual" : ""} · Ahorro por
-                      cantidad: {moneda(p.ahorro)}
-                    </span>
-                  )),
-                )}
-                {c.modalidad && (
-                  <span className="d-block">
-                    Incluidos:{" "}
-                    {ordenarItemsCotizacion(c.kit?.incluidos || [], catalogo)
-                      .map(
-                        (i) =>
-                          `${i.cantidad} × ${i.nombre || i.item_id} · ${i.propiedad === "comodato" ? "comodato" : "propiedad del cliente"}`,
-                      )
-                      .join(", ")}
-                  </span>
-                )}
+      {historial.length > 0 && (
+        <details className="mt-3">
+          <summary>Historial de ofrecimientos</summary>
+
+          {historial.map((p) => (
+            <article key={p.id} className="border-bottom py-3">
+              <span className="badge bg-secondary me-2">
+                Ofrecimiento registrado
+              </span>
+              <strong>{p.codigo_interno || p.detalle.codigo}</strong>
+              <p>
+                Ciclo {p.ciclo} · catálogo {p.catalogo_version} · inicial{" "}
+                {moneda(p.detalle.total)} · abono {moneda(p.detalle.abono)}
               </p>
-            ))}
-          </article>
-        ))}
-      </details>
+              {Number(p.detalle.redondeo_manual) > 0 && (
+                <p>Redondeo comercial: {moneda(p.detalle.redondeo_manual)}.</p>
+              )}
+              {p.detalle.conceptos.map((c, i) => (
+                <p key={i}>
+                  {c.tipo_cambio && (
+                    <span className="d-block">
+                      Adicionales: lista USD · dólar oficial venta{" "}
+                      {moneda(c.tipo_cambio.venta)} ·{" "}
+                      {new Date(
+                        c.tipo_cambio.fechaActualizacion,
+                      ).toLocaleString("es-AR", {
+                        timeZone: "America/Argentina/Buenos_Aires",
+                      })}{" "}
+                      (AR).
+                    </span>
+                  )}
+                  {c.marca || c.familia} ·{" "}
+                  {c.modalidad === "plan"
+                    ? "Plan (comodato)"
+                    : c.modalidad === "kit"
+                      ? "Kit (venta directa)"
+                      : ""}{" "}
+                  · {c.kit?.nombre || "Cerco"} · {c.seleccion.nivel} ·{" "}
+                  {ordenarItemsCotizacion(c.extras, catalogo)
+                    .map(
+                      (e) =>
+                        `${e.cantidad} × ${e.nombre} (${e.distribucion.bonificados || 0} bonificados)${e.propiedad ? ` · ${e.propiedad.comodato} en comodato / ${e.propiedad.cliente} del cliente (${e.propiedad.obsequio} de obsequio)` : ""}`,
+                    )
+                    .join(", ")}
+                  {c.extras.flatMap((e) =>
+                    (e.packs || []).map((p) => (
+                      <span className="d-block" key={e.item_id + p.nivel}>
+                        {e.nombre}: {p.packs} pack(s) de 2 · {p.nivel}
+                        {p.individuales ? " + 1 individual" : ""} · Ahorro por
+                        cantidad: {moneda(p.ahorro)}
+                      </span>
+                    )),
+                  )}
+                  {c.modalidad && (
+                    <span className="d-block">
+                      Incluidos:{" "}
+                      {ordenarItemsCotizacion(c.kit?.incluidos || [], catalogo)
+                        .map(
+                          (i) =>
+                            `${i.cantidad} × ${i.nombre || i.item_id} · ${i.propiedad === "comodato" ? "comodato" : "propiedad del cliente"}`,
+                        )
+                        .join(", ")}
+                    </span>
+                  )}
+                </p>
+              ))}
+            </article>
+          ))}
+        </details>
+      )}
     </details>
   );
 }

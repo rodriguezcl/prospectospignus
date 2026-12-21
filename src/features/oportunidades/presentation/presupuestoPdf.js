@@ -1,3 +1,4 @@
+import { resumenPago } from "../../../shared/ui/resumenPago.js";
 import { calcularPago } from "../domain/pago.js";
 import { subcategorias } from "../domain/alternativas.js";
 import { precioUnitarioAdicional } from "./precioUnitarioAdicional.js";
@@ -21,6 +22,7 @@ export function prepararPresupuesto({
   conceptos,
   catalogo,
   pago,
+  final = false,
   emision = new Date(),
   referencia,
 }) {
@@ -130,9 +132,31 @@ export function prepararPresupuesto({
       vencimientoPropuesta({ creado_en: new Date(emision).toISOString() }),
     ),
     secciones,
-    pagos,
+    final,
+    pagos: final
+      ? [
+          {
+            nombre: resumenPago({
+              ...pago,
+              cantidad_cuotas: pago.cuotas.length,
+              cuota: pago.cuotas[0],
+            }),
+            importe: moneda(pago.total),
+            detalle: [
+              Number(pago.descuento) > 0 &&
+                "Descuento por efectivo: " + moneda(pago.descuento),
+              Number(pago.redondeo_manual) > 0 &&
+                "Redondeo comercial: " + moneda(pago.redondeo_manual),
+              Number(pago.ajuste_redondeo) > 0 &&
+                "Ajuste por cuotas: " + moneda(pago.ajuste_redondeo),
+            ]
+              .filter(Boolean)
+              .join(" · "),
+          },
+        ]
+      : pagos,
     redondeoComercial:
-      Number(pago.redondeo_manual) > 0
+      !final && Number(pago.redondeo_manual) > 0
         ? {
             importe: moneda(pago.redondeo_manual),
             descuento:
@@ -156,7 +180,7 @@ export function prepararPresupuesto({
             ].join(" · "),
           }
         : null,
-    total: moneda(pago.base),
+    total: moneda(final ? pago.total : pago.base),
     pie: PIE_PRESUPUESTO,
   };
 }

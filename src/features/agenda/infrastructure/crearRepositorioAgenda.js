@@ -1,7 +1,7 @@
 function comprobar(error) {
   if (!error) return;
   if (["42P01", "PGRST202", "PGRST205"].includes(error.code))
-    throw new Error("Falta activar la migración 040 de Agenda en Supabase.");
+    throw new Error("Falta actualizar Agenda en Supabase hasta la migración 052.");
   const mensajes = {
     PROSPECTO_OCUPADO:
       "Otro vendedor atiende este prospecto. Coordiná con su responsable antes de agendar.",
@@ -11,7 +11,8 @@ function comprobar(error) {
     AGENDA_RESULTADO: "Elegí Vendida o No vendida y completá los datos del resultado.",
     AGENDA_NEGOCIACION: "Revisá la negociación vinculada en Cotizaciones. El ciclo o el responsable no permiten confirmar esta venta.",
     AGENDA_ADELANTO: "Elegí un horario futuro anterior al turno actual.",
-    AGENDA_DUPLICADA: "Ya hay una visita técnica para este prospecto en ese horario.",
+    AGENDA_ELEGIR_CASO: "Hay una cotización para este prospecto. Volvé a abrir la visita y elegí la que corresponde.",
+    AGENDA_DUPLICADA: "Ya hay una visita para este prospecto en ese horario.",
     AGENDA_CONFLICTO:
       "La actividad cambió. Cerrá el formulario y actualizá antes de continuar.",
     AGENDA_TRANSICION:
@@ -68,6 +69,7 @@ export function crearRepositorioAgenda(cliente) {
       comprobar(error);
       return data;
     },
+    casosVisita: (registro) => rpc("casos_visita_052", {p_registro: registro}),
     async prospectos(busqueda, vinculo = "negociacion") {
       if (vinculo === "prospecto")
         return rpc("buscar_prospectos_agenda_040", { p_busqueda: busqueda });

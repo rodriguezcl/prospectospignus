@@ -1,3 +1,5 @@
+import { PropuestaComercial } from "./PropuestaComercial.jsx";
+import { ubicacionInicialAlarma } from "../../../shared/domain/ubicacionComercial.js";
 import { AtencionProspecto } from "./AtencionProspecto.jsx";
 import { puedeAtender } from "../domain/circuito.js";
 import { useEffect, useState } from "react";
@@ -14,7 +16,10 @@ export function CrearProspecto({
   ocupado,
   cancelar,
   enModal = false,
+  ofrecida,
+  bloquear,
 }) {
+  const [iniciada, iniciar] = useState(null);
   const [revisionAtencion, revisarAtencion] = useState(0);
   const [busqueda, buscar] = useState(""),
     [registros, listar] = useState([]);
@@ -119,7 +124,7 @@ export function CrearProspecto({
         </>
       )}
       {cargando && <p role="status">Consultando prospecto y negociaciones…</p>}
-      {seleccion && (
+      {seleccion && !iniciada && (
         <button
           className="btn btn-outline-secondary mb-3"
           disabled={ocupado}
@@ -134,38 +139,42 @@ export function CrearProspecto({
             <strong>{r.nombre}</strong> · {r.telefono || "Falta teléfono"} ·{" "}
             {r.ubicacion || "Falta dirección"}
           </p>
-          <Link
-            className="d-inline-block mb-3"
-            to={`/prospectos?registro=${r.id}`}
-          >
-            Revisar o completar datos del contacto
-          </Link>
-          <AtencionProspecto
-            atencion={contexto.atencion}
-            perfil={perfil}
-            gestion={gestion}
-            actualizada={() => revisarAtencion((n) => n + 1)}
-          />
-          {!!contexto.casos.length && (
-            <div className="alert alert-info mt-3">
-              <p>
-                Este prospecto ya tiene negociaciones. Abrí la correspondiente
-                para cotizar o continuar.
-              </p>
-              <CasosDelRegistro casos={contexto.casos} />
-              {autorizado && (
-                <label>
-                  <input
-                    type="checkbox"
-                    disabled={ocupado}
-                    checked={otra}
-                    onChange={(e) => confirmarOtra(e.target.checked)}
-                  />{" "}
-                  Es otra necesidad comercial; quiero iniciar una negociación
-                  distinta.
-                </label>
+          {!iniciada && (
+            <>
+              <Link
+                className="d-inline-block mb-3"
+                to={`/prospectos?registro=${r.id}`}
+              >
+                Revisar o completar datos del contacto
+              </Link>
+              <AtencionProspecto
+                atencion={contexto.atencion}
+                perfil={perfil}
+                gestion={gestion}
+                actualizada={() => revisarAtencion((n) => n + 1)}
+              />
+              {!!contexto.casos.length && (
+                <div className="alert alert-info mt-3">
+                  <p>
+                    Este prospecto ya tiene negociaciones. Abrí la
+                    correspondiente para cotizar o continuar.
+                  </p>
+                  <CasosDelRegistro casos={contexto.casos} />
+                  {autorizado && (
+                    <label>
+                      <input
+                        type="checkbox"
+                        disabled={ocupado}
+                        checked={otra}
+                        onChange={(e) => confirmarOtra(e.target.checked)}
+                      />{" "}
+                      Es otra necesidad comercial; quiero iniciar una
+                      negociación distinta.
+                    </label>
+                  )}
+                </div>
               )}
-            </div>
+            </>
           )}
           {!autorizado ? (
             <p>
@@ -177,7 +186,20 @@ export function CrearProspecto({
                 : "Este prospecto no está disponible para que inicies una negociación. Consultá al responsable o a administración."}
             </p>
           ) : (
-            (!contexto.casos.length || otra) && (
+            (!contexto.casos.length || otra) &&
+            (perfil.rol === "vendedor" ? (
+              <CotizacionDelContacto
+                key={r.id}
+                gestion={gestion}
+                contexto={contexto}
+                perfil={perfil}
+                otra={otra}
+                iniciada={iniciada}
+                iniciar={iniciar}
+                ofrecida={ofrecida}
+                bloquear={bloquear}
+              />
+            ) : (
               <FormularioOportunidad
                 key={r.id}
                 registroSeleccionado={r}
@@ -194,12 +216,68 @@ export function CrearProspecto({
                 }
                 ocupado={ocupado}
               />
-            )
+            ))
           )}
         </>
       )}
       {(cargando || !autorizado || (contexto?.casos.length > 0 && !otra)) &&
         cancelar}
     </>
+  );
+}
+
+function CotizacionDelContacto({
+  gestion,
+  contexto,
+  perfil,
+  otra,
+  iniciada,
+  iniciar,
+  ofrecida,
+  bloquear,
+}) {
+  const { registro, atencion } = contexto;
+  const [id] = useState(() => crypto.randomUUID());
+  const [operacion] = useState(() => crypto.randomUUID());
+  const [pendiente] = useState(() => ({
+    id,
+    ciclo: 1,
+    estado: "cotizacion",
+    preparacion_compartida: true,
+    atencion,
+    prospectos: { ...registro, direccion: registro.ubicacion },
+    interes_comercial: {
+      servicios: ["alarma"],
+      tipo_alarma:
+        ubicacionInicialAlarma(registro.ubicacion_comercial) || "a_definir",
+    },
+  }));
+  async function preparar(datos) {
+    const caso = await gestion.guardar({
+      id,
+      version: 0,
+      operacion,
+      accion: "iniciar_cotizacion",
+      datos: {
+        ...datos,
+        registro_id: registro.id,
+        origen_comercial: "propio",
+        otra_necesidad: otra ? "si" : "no",
+      },
+    });
+    const detalle = await gestion.detalle(caso);
+    iniciar(detalle);
+    return detalle;
+  }
+  return (
+    <PropuestaComercial
+      gestion={gestion}
+      oportunidad={iniciada || pendiente}
+      perfil={perfil}
+      preparar={iniciada ? null : preparar}
+      bloquear={bloquear}
+      abierto
+      actualizada={() => ofrecida(id)}
+    />
   );
 }

@@ -1,3 +1,4 @@
+import { resumenPago } from "../../../shared/ui/resumenPago.js";
 import { Modal } from "../../../shared/ui/Modal.jsx";
 import { useRef, useState } from "react";
 import { monedaArgentina } from "../../../shared/ui/importe.js";
@@ -95,14 +96,7 @@ export function DetalleVenta({ id, gestion, perfil }) {
                     suma al inicial).
                   </p>
                   <p>
-                    Efectivo: {moneda(detalle.propuesta.pago.efectivo_a_abonar)}{" "}
-                    · Saldo {detalle.propuesta.pago.medio_saldo}:{" "}
-                    {moneda(detalle.propuesta.pago.saldo)} ·{" "}
-                    {detalle.propuesta.pago.cuota ===
-                    detalle.propuesta.pago.ultima_cuota
-                      ? `${detalle.propuesta.pago.cantidad_cuotas} cuota(s) de ${moneda(detalle.propuesta.pago.cuota)}`
-                      : `${detalle.propuesta.pago.cantidad_cuotas} cuota(s), última ${moneda(detalle.propuesta.pago.ultima_cuota)}`}
-                    . No acredita cobro.
+                    {resumenPago(detalle.propuesta.pago)}                    . No acredita cobro.
                   </p>
                   {detalle.propuesta.conceptos.map((c, i) => (
                     <p key={i}>

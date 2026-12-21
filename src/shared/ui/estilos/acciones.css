@@ -340,3 +340,26 @@
     padding-inline: 0.6rem;
   }
 }
+
+.acciones-registro.pie-acciones.acciones-ofrecimiento {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11.5rem), 1fr));
+  gap: 0.5rem;
+}
+.acciones-ofrecimiento > .btn {
+  width: 100%;
+  min-height: 2.75rem;
+  padding-inline: 0.5rem;
+  white-space: normal;
+}
+@media (max-width: 575px) {
+  .acciones-registro.pie-acciones.acciones-ofrecimiento {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .acciones-ofrecimiento > .btn-primary {
+    grid-column: 1 / -1;
+  }
+  .acciones-ofrecimiento > .btn {
+    overflow-wrap: anywhere;
+  }
+}

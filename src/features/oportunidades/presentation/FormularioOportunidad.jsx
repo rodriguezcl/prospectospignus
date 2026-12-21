@@ -1,3 +1,5 @@
+import { fechaHoraLocal } from "../../../shared/domain/fechaCordoba.js";
+import { resumenPago } from "../../../shared/ui/resumenPago.js";
 import { ubicacionInicialAlarma } from "../../../shared/domain/ubicacionComercial.js";
 import { ordenarAlfabeticamente } from "../../../shared/ui/ordenAlfabetico.js";
 import { useEffect, useState } from "react";
@@ -6,6 +8,47 @@ import { monedaArgentina } from "../../../shared/ui/importe.js";
 import { acciones, fechaCordoba } from "../domain/circuito.js";
 import { serviciosInteres } from "../domain/interesComercial.js";
 import { subcategorias } from "../domain/alternativas.js";
+
+function condicionesDeVenta(propuesta) {
+  const { detalle } = propuesta;
+  const equipos = (detalle.conceptos || []).map((c) => {
+    const extras = (c.extras || []).map(
+      (e) =>
+        e.cantidad +
+        " × " +
+        e.nombre +
+        (e.distribucion?.bonificados
+          ? " (" + e.distribucion.bonificados + " sin cargo)"
+          : ""),
+    );
+    return [
+      c.kit?.nombre || c.familia,
+      c.modalidad === "plan"
+        ? "Comodato"
+        : c.modalidad === "kit"
+          ? "Venta de equipos"
+          : "",
+      ...extras,
+      c.meses_congelamiento
+        ? c.meses_congelamiento + " meses de abono fijo"
+        : "",
+    ]
+      .filter(Boolean)
+      .join(" · ");
+  });
+  const texto = [
+    "Propuesta " + (propuesta.codigo_interno || detalle.codigo),
+    "Inicial " + monedaArgentina(detalle.total),
+    detalle.abono == null
+      ? "Sin abono"
+      : "Abono " + monedaArgentina(detalle.abono),
+    resumenPago(detalle.pago),
+    ...equipos,
+  ].join(" · ");
+  return texto.length > 2000
+    ? texto.slice(0, 1960) + "… Ver detalle en la propuesta adjunta."
+    : texto;
+}
 
 function Campo({
   nombre,
@@ -68,6 +111,7 @@ export function FormularioOportunidad({
   registroSeleccionado,
   iniciarSinVisita = false,
   accionSecundaria,
+  tituloAccion,
 }) {
   const [accion, cambiar] = useState(
     oportunidad
@@ -122,6 +166,12 @@ export function FormularioOportunidad({
         onSubmit={(e) => {
           e.preventDefault();
           const datos = Object.fromEntries(new FormData(e.currentTarget));
+          if (accion === "ganar" && propuesta) {
+            datos.condiciones = condicionesDeVenta(propuesta);
+            datos.resumen = datos.resumen.trim()
+              ? "Aceptación confirmada. " + datos.resumen.trim()
+              : "El cliente aceptó la propuesta.";
+          }
           if (alta) {
             datos.interes_comercial = {
               servicios: servicios.filter(Boolean),
@@ -165,26 +215,50 @@ export function FormularioOportunidad({
               Reactivar.
             </p>
           )}
-          {["ganar", "derivar"].includes(accion) && (
-            <Campo
-              nombre="propuesta_id"
-              valor={propuestaId}
-              titulo={
-                accion === "ganar"
-                  ? "Propuesta aceptada por el cliente"
-                  : "Última propuesta efectivamente ofrecida"
-              }
-              requerido={(oportunidad?.propuestas || []).some(
-                (p) => p.ciclo === oportunidad.ciclo,
+          {accion === "ganar" && propuesta && (
+            <section className="mb-3">
+              <strong>{oportunidad.prospectos?.nombre}</strong>
+              <p>{condicionesDeVenta(propuesta)}</p>
+              {propuesta.detalle.conceptos?.some(
+                (c) => c.kit?.incluidos?.length > 0,
+              ) && (
+                <details>
+                  <summary>Equipos incluidos</summary>
+                  {propuesta.detalle.conceptos.map((c, i) => (
+                    <p key={i}>
+                      {c.kit?.incluidos
+                        ?.map((e) => e.cantidad + " × " + e.nombre)
+                        .join(", ")}
+                    </p>
+                  ))}
+                </details>
               )}
-              opciones={(oportunidad?.propuestas || [])
-                .filter((p) => p.ciclo === oportunidad.ciclo)
-                .map((p) => [
-                  p.id,
-                  `${p.codigo_interno || p.detalle.codigo} · Inicial ${monedaArgentina(p.detalle.total)} · ${propuestaVencida(p, ahora) ? "Vencida: recalcular" : `Válida hasta ${new Date(vencimientoPropuesta(p)).toLocaleString("es-AR", { timeZone: "America/Argentina/Buenos_Aires" })}`}`,
-                  accion === "ganar" && propuestaVencida(p, ahora),
-                ])}
-            />
+            </section>
+          )}
+          {accion === "ganar" && propuestas.length === 1 ? (
+            <input type="hidden" name="propuesta_id" value={propuestaId} />
+          ) : (
+            ["ganar", "derivar"].includes(accion) && (
+              <Campo
+                nombre="propuesta_id"
+                valor={propuestaId}
+                titulo={
+                  accion === "ganar"
+                    ? "Propuesta aceptada por el cliente"
+                    : "Última propuesta efectivamente ofrecida"
+                }
+                requerido={(oportunidad?.propuestas || []).some(
+                  (p) => p.ciclo === oportunidad.ciclo,
+                )}
+                opciones={(oportunidad?.propuestas || [])
+                  .filter((p) => p.ciclo === oportunidad.ciclo)
+                  .map((p) => [
+                    p.id,
+                    `${p.codigo_interno || p.detalle.codigo} · Inicial ${monedaArgentina(p.detalle.total)} · ${propuestaVencida(p, ahora) ? "Vencida: recalcular" : `Válida hasta ${new Date(vencimientoPropuesta(p)).toLocaleString("es-AR", { timeZone: "America/Argentina/Buenos_Aires" })}`}`,
+                    accion === "ganar" && propuestaVencida(p, ahora),
+                  ])}
+              />
+            )
           )}
           {accion === "derivar" && (
             <>
@@ -429,52 +503,69 @@ export function FormularioOportunidad({
               acción para Recuperación.
             </p>
           )}
-          {["derivar", "seguimiento", "ganar", "perder"].includes(accion) && (
+          {!(accion === "ganar" && propuesta) &&
+            ["derivar", "seguimiento", "ganar", "perder"].includes(accion) && (
+              <Campo
+                key={accion === "derivar" ? propuestaId : accion}
+                nombre="condiciones"
+                titulo={
+                  recuperacion
+                    ? "Propuesta final: condiciones y bonificaciones"
+                    : "Condiciones finales ofrecidas y bonificaciones"
+                }
+                tipo="textarea"
+                valor={
+                  accion === "derivar" && propuesta
+                    ? `Propuesta ofrecida ${propuesta.codigo_interno || propuesta.detalle.codigo}. Inicial: ${monedaArgentina(propuesta.detalle.total)}. Abono: ${monedaArgentina(propuesta.detalle.abono, "no corresponde")}. Pago: ${resumenPago(propuesta.detalle.pago)}.`
+                    : undefined
+                }
+                ayuda={
+                  accion === "derivar"
+                    ? "Aclaraciones de la oferta y compromisos conversados. El detalle de equipos y precios se adjunta automáticamente."
+                    : undefined
+                }
+                requerido={
+                  accion === "derivar" ||
+                  accion === "ganar" ||
+                  (accion === "perder" && recuperacion)
+                }
+              />
+            )}
+          {accion === "ganar" && propuesta ? (
+            <label className="d-block mb-3">
+              Observaciones (opcional)
+              <textarea
+                name="resumen"
+                rows={2}
+                maxLength={1970}
+                className="form-control"
+              />
+            </label>
+          ) : (
             <Campo
-              key={accion === "derivar" ? propuestaId : accion}
-              nombre="condiciones"
+              nombre={alta ? "observaciones" : "resumen"}
               titulo={
-                recuperacion
-                  ? "Propuesta final: condiciones y bonificaciones"
-                  : "Condiciones finales ofrecidas y bonificaciones"
+                alta
+                  ? "Observaciones de la negociación (opcional)"
+                  : accion === "derivar"
+                    ? "Contexto del caso y qué necesita el prospecto"
+                    : accion === "seguimiento"
+                      ? "¿Qué acordaste para el próximo contacto?"
+                      : accion === "reprogramar"
+                        ? "Motivo de la visita"
+                        : "Resumen, resultado, objeciones o motivo del cambio"
               }
               tipo="textarea"
-              valor={
-                accion === "derivar" && propuesta
-                  ? `Propuesta ofrecida ${propuesta.codigo_interno || propuesta.detalle.codigo}. Inicial: ${monedaArgentina(propuesta.detalle.total)}. Abono: ${monedaArgentina(propuesta.detalle.abono, "no corresponde")}. Pago: ${propuesta.detalle.pago?.medio_saldo || "ver propuesta"}.`
-                  : undefined
-              }
+              requerido={!alta}
               ayuda={
-                accion === "derivar"
-                  ? "Aclaraciones de la oferta y compromisos conversados. El detalle de equipos y precios se adjunta automáticamente."
-                  : undefined
-              }
-              requerido={
-                accion === "derivar" ||
-                accion === "ganar" ||
-                (accion === "perder" && recuperacion)
+                accion === "crear"
+                  ? "Por ejemplo: avisar antes de llegar, ingresar por la cochera o consultar por cámaras para el patio."
+                  : accion === "derivar"
+                    ? "Qué quiere proteger, situación actual, interés y próximos pasos conversados. El agente debería poder continuar sin pedirle que repita todo."
+                    : undefined
               }
             />
           )}
-          <Campo
-            nombre={alta ? "observaciones" : "resumen"}
-            titulo={
-              alta
-                ? "Observaciones de la negociación (opcional)"
-                : accion === "derivar"
-                  ? "Contexto del caso y qué necesita el prospecto"
-                  : "Resumen, resultado, objeciones o motivo del cambio"
-            }
-            tipo="textarea"
-            requerido={!alta}
-            ayuda={
-              accion === "crear"
-                ? "Por ejemplo: avisar antes de llegar, ingresar por la cochera o consultar por cámaras para el patio."
-                : accion === "derivar"
-                  ? "Qué quiere proteger, situación actual, interés y próximos pasos conversados. El agente debería poder continuar sin pedirle que repita todo."
-                  : undefined
-            }
-          />
           {accion === "ganar" && (
             <>
               <label className="d-block mb-3">
@@ -501,6 +592,7 @@ export function FormularioOportunidad({
               <Campo
                 nombre="confirmado_en"
                 titulo="Fecha y hora de aceptación · Córdoba"
+                valor={fechaHoraLocal(ahora)}
                 tipo="datetime-local"
               />
             </>
@@ -559,7 +651,7 @@ export function FormularioOportunidad({
                 ? "Guardando…"
                 : accion === "crear"
                   ? "Crear prospecto y coordinar visita"
-                  : acciones[accion]}
+                  : tituloAccion || acciones[accion]}
             </button>
             {accionSecundaria}
           </div>
