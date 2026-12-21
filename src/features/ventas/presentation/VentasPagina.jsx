@@ -27,9 +27,12 @@ export function FilasVentas({ filas, gestion, perfil }) {
       <td data-label="Prospecto / necesidad">
         {v.nombre}
         {v.necesidad !== v.nombre && <small className="d-block">{v.necesidad}</small>}
+        <small className="d-block">{v.resultado_visita?.estado==="no_vendida"?"Visita sin venta":v.directa?"Venta directa en Agenda":"Venta con negociación"}</small>
       </td>
       <td data-label="Responsable al cierre">
         {v.responsable_nombre || "No informado"}
+        {v.ejecutor&&v.ejecutor!==v.responsable_nombre&&<small className="d-block">Visita · {v.ejecutor}</small>}
+        {v.registrado_por&&<small className="d-block">Registró · {v.registrado_por}</small>}
       </td>
       <td data-label="Cierre · Córdoba">
         {v.cerrado_en ? (

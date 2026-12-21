@@ -1,5 +1,11 @@
 # Constitución arquitectónica de Prospectos Pignus
 
+## Supervisión comercial (053)
+
+Aplicar `202612210053_supervision_comercial.sql` después de 052 y antes del frontend. La composición de app conecta el panel de Supervisión con Inicio y reutiliza la atención de Prospectos. Agenda alimenta los pendientes del responsable y del equipo. Las vistas privadas consolidan las lecturas administrativas. Las funciones de gestión verifican identidad, permisos y versión en el servidor. La campana calcula alertas al consultar y conserva las lecturas por administrador e incidente.
+
+El traspaso confirma la vista previa en una transacción con la negociación, las actividades comerciales y el aviso correspondiente. Las visitas técnicas se mantienen independientes. Los contactos efectivos y los intentos fallidos se distinguen en el historial. Ventas e Informes reutilizan las proyecciones de 051 para mantener la atribución del cierre. Ver [Supervisión de ventas](SUPERVISION-VENTAS.md).
+
 ## Gestión y resultados de visitas (050 y 051)
 
 La 050 agrega asignación comercial de contactos libres por administración y permite adelantar y finalizar visitas conservando al responsable. La 051 guarda el resultado estructurado en la actividad, junto al evento de auditoría. La fecha de inicio real ubica actividades en curso. El fin real determina el período de la venta directa. Ante una visita antigua el formulario exige indicar el fin y evita completar por defecto un intervalo de semanas.

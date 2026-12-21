@@ -1,12 +1,19 @@
-export function combinarAvisos(oportunidades, promociones, agenda) {
+export function combinarAvisos(
+  oportunidades,
+  promociones,
+  agenda,
+  supervision,
+) {
   return {
     async notificaciones() {
-      const [comerciales, ofertas, actividades] = await Promise.all([
+      const [comerciales, ofertas, actividades, alertas] = await Promise.all([
         oportunidades.notificaciones(),
         promociones.notificaciones(),
         agenda ? agenda.notificaciones() : [],
+        supervision ? supervision.notificaciones() : [],
       ]);
       return [
+        ...alertas.map((n) => ({ ...n, id: "supervision:" + n.id })),
         ...actividades.map((n) => ({
           ...n,
           id: `agenda:${n.id}`,
@@ -28,6 +35,7 @@ export function combinarAvisos(oportunidades, promociones, agenda) {
     },
     leer(id) {
       const [tipo, numero] = id.split(":");
+      if (tipo === "supervision") return supervision.leer(numero);
       if (tipo === "agenda") return agenda.leer(numero);
       return tipo === "promo"
         ? promociones.leer(numero)

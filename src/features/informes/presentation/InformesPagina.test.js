@@ -79,7 +79,7 @@ test("informes: puerto agregado y detalle paginado sin identidad de sesión decl
     pagina: 1,
   });
   assert.deepEqual(llamadas[0], [
-    "resumen_rendimiento",
+    "resumen_rendimiento_053",
     { p_mes: "2026-09-01", p_origen: null },
   ]);
   assert.deepEqual(llamadas[1], [

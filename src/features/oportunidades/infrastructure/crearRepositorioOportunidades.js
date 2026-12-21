@@ -1,6 +1,12 @@
 function comprobar(error) {
   if (!error) return;
   const mensajes = {
+    CONTACTO_FECHA:
+      "Indicá una fecha desde la asignación hasta ahora y un próximo contacto futuro.",
+    CONTACTO_DUPLICADO:
+      "Ya hay una actividad para este contacto en ese horario. Usá la existente.",
+    TRASPASO_CONFLICTO:
+      "Revisá las negociaciones y actividades en curso antes de cambiar el responsable.",
     AGENDA_DUPLICADA:
       "Ya tenés una visita para este prospecto a esa hora. Abrila desde Agenda.",
     AGENDA_NEGOCIACION:
@@ -114,6 +120,31 @@ export function crearRepositorioOportunidades(cliente) {
         p_selecciones: selecciones,
       }),
     atencion: (id) => rpc("atencion_prospecto_039", { p_registro: id }),
+    traspaso: (a, vendedor, motivo, previa) =>
+      rpc("traspaso_053", {
+        p_registro: a.registro_id,
+        p_version: a.version,
+        p_vendedor: vendedor || null,
+        p_motivo: motivo || null,
+        p_previa: previa || null,
+      }),
+    registrarContacto: (a, id, datos) =>
+      rpc("registrar_contacto_053", {
+        p_id: id,
+        p_registro: a.registro_id,
+        p_version: a.version,
+        p_datos: datos,
+      }),
+    async gestiones(id) {
+      const { data, error } = await cliente
+        .from("gestiones_contacto_053")
+        .select("fecha,canal,resultado,nota,proxima")
+        .eq("registro_id", id)
+        .order("fecha", { ascending: false })
+        .limit(20);
+      comprobar(error);
+      return data;
+    },
     asignarProspecto: ({ registro, version, vendedor }) =>
       rpc("asignar_prospecto_050", {
         p_registro: registro,
@@ -188,7 +219,7 @@ export function crearRepositorioOportunidades(cliente) {
       busqueda = "",
       ubicacion_comercial = "",
     } = {}) =>
-      rpc("listar_casos_041", {
+      rpc("listar_casos_053", {
         p_pagina: pagina,
         p_estado: estado,
         p_busqueda: busqueda,

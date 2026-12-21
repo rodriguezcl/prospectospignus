@@ -47,6 +47,7 @@ export const menu = [
     grupo: "ADMINISTRACIÓN",
     soloAdministrador: true,
     elementos: [
+      { ruta: "/supervision", titulo: "Supervisión", icono: "bi-person-check-fill" },
       { ruta: "/usuarios", titulo: "Usuarios", icono: "bi-person-plus-fill" },
       {
         ruta: "/productos",
@@ -66,11 +67,6 @@ export const menu = [
     plegable: true,
     soloAdministrador: true,
     elementos: [
-      {
-        ruta: "/supervision",
-        titulo: "Supervisión",
-        icono: "bi-person-check-fill",
-      },
       {
         ruta: "/auditoria",
         titulo: "Auditoría",
@@ -134,6 +130,7 @@ export function tareasPara(rol) {
 }
 
 const sinonimos = {
+  "/supervision": "cartera equipo pendientes asignar alertas vendedor",
   "/productos": "marcas productos planes kits precios permisos",
   "/prospectos": "contactos clientes buscar tomar editar",
   "/agenda": "visitas finalizar actividades calendario",

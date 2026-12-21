@@ -19,7 +19,13 @@ import { BandejaCotizaciones } from "./BandejaCotizaciones.jsx";
 import { FiltrosCotizaciones } from "./FiltrosCotizaciones.jsx";
 import { AnularCotizacion } from "./AnularCotizacion.jsx";
 import { ContextoRecuperacion } from "./ContextoRecuperacion.jsx";
+import { propuestaVencida } from "../domain/vigencia.js";
 
+function ProximoPaso({caso}) {
+ const fecha=["seguimiento","recuperacion"].includes(caso.estado)?caso.proxima_accion_en||caso.turno:caso.turno;
+ if(!fecha)return ["ganada","perdida","anulada"].includes(caso.estado)?"—":"Sin próximo paso";
+ return <>{mostrarFecha(fecha)}{new Date(fecha)<new Date()&&<span className="d-block text-danger">Vencida</span>}</>;
+}
 export function OportunidadesPagina({
   gestion,
   perfil,
@@ -712,6 +718,7 @@ export function OportunidadesPagina({
                 </select>
               </label>
             </FiltrosCotizaciones>
+            {soloRecuperacion&&perfil.rol==="administrador"&&<p>Agentes disponibles · {equipo.filter(p=>p.rol==="agente"&&p.disponible).map(p=>p.nombre).join(", ")||"Ninguno"} · <Link to="/supervision?vista=sinAgente">Revisar pendientes de asignación</Link></p>}
             {perfil.rol === "agente" && soloRecuperacion && (
               <p className="small text-muted">
                 Recuperación es una bandeja común. Solo podés gestionar tus
@@ -740,20 +747,17 @@ export function OportunidadesPagina({
                         <small className="d-block">{o.necesidad}</small>
                       </td>
                       <td data-label="Etapa">
-                        {o.estado === "cotizacion" && o.preparacion_compartida
-                          ? "En preparación" : estados[o.estado]}
+                        {o.estado==="cotizacion"?(o.ultima_oferta?"Presentada":"En preparación"):estados[o.estado]}
+                        {o.ultima_oferta&& !["ganada","perdida","anulada"].includes(o.estado)&&<small className="d-block">Oferta del {mostrarFecha(o.ultima_oferta)}{propuestaVencida({creado_en:o.ultima_oferta})&&" · Vencida"}</small>}
+                        {o.estado==="recuperacion"&&<small className="d-block">Desde {mostrarFecha(o.derivada_en||o.creado_en)}</small>}
                       </td>
                       <td data-label="Responsable">
                         {o.preparacion_compartida
-                          ? "Sin asignar · compartida"
+                          ? "Primera oferta pendiente"
                           : nombre(o.responsable_id)}
                       </td>
                       <td data-label="Próxima acción · Córdoba">
-                        {mostrarFecha(o.proxima_accion_en)}
-                        {o.proxima_accion_en &&
-                          new Date(o.proxima_accion_en) < new Date() && (
-                            <span className="d-block text-danger">Vencida</span>
-                          )}
+                        <ProximoPaso caso={o}/>
                       </td>
                       <td data-label="Detalle">
                         <AccionListado

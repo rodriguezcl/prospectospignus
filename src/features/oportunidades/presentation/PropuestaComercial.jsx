@@ -1,6 +1,7 @@
 import { resumenPago } from "../../../shared/ui/resumenPago.js";
 import { mostrarFecha } from "../domain/circuito.js";
 import { prepararPresupuesto } from "./presupuestoPdf.js";
+import { cargarGeneradorPdf } from "./cargarGeneradorPdf.js";
 import { ubicacionesMarca, ofertaEnUbicacion } from "../../productos/reglas.js";
 import {
   disponibilidadAdicional,
@@ -604,8 +605,7 @@ export function PropuestaComercial({
             }),
         referencia: revision.current.slice(0, 8).toUpperCase(),
       });
-      const { descargarPresupuesto } =
-        await import("./descargarPresupuesto.js");
+      const { descargarPresupuesto } = await cargarGeneradorPdf();
       await descargarPresupuesto(datos);
     } catch (e) {
       mostrarErrorPdf(e.message || "No se pudo generar el PDF. Reintentá.");

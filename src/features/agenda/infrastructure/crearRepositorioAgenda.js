@@ -94,6 +94,7 @@ export function crearRepositorioAgenda(cliente) {
         p_accion: accion,
         p_datos: datos,
       }),
+    pendientes: () => rpc("pendientes_agenda_053"),
     notificaciones: () => rpc("recordatorios_agenda"),
     leer(id) {
       const [actividad, version] = id.split("/");

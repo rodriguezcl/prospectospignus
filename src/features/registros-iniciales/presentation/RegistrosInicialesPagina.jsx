@@ -14,7 +14,7 @@ import { IconoAccion } from "../../../shared/ui/IconoAccion.jsx";
 import { VisitaInicial } from "./VisitaInicial.jsx";
 import { VisitaTecnica } from "./VisitaTecnica.jsx";
 
-const sinFiltros = { pagina: 0, busqueda: "", origen: "", autor: "", ubicacion_comercial: "" };
+const sinFiltros = { pagina: 0, busqueda: "", origen: "", autor: "", atendido:"", ubicacion_comercial: "" };
 const fecha = (valor) =>
   new Intl.DateTimeFormat("es-AR", {
     dateStyle: "short",
@@ -571,7 +571,7 @@ export function RegistrosInicialesPagina({
                 }))
               }
             />
-            <FiltrosListado activos={[filtros.origen, filtros.autor].filter(Boolean).length} busqueda={
+            <FiltrosListado activos={[filtros.origen, filtros.autor, filtros.atendido].filter(Boolean).length} busqueda={
               <div>
                 <label htmlFor="buscar-registros" className="form-label">
                   Buscar por nombre
@@ -625,8 +625,13 @@ export function RegistrosInicialesPagina({
                   ))}
                 </select>
               </div>
+              {administrador&&<label>Atendido por
+                <select className="form-select" value={filtros.atendido} onChange={e=>cambiarFiltros({...filtros,pagina:0,atendido:e.target.value})}>
+                 <option value="">Todos</option><option value="libres">Sin vendedor</option>
+                 {catalogos.perfiles.map(p=><option value={p.id} key={p.id}>{p.nombre}</option>)}
+                </select></label>}
               <button className="btn btn-outline-secondary" onClick={limpiar}
-                disabled={!texto && !filtros.origen && !filtros.autor && !filtros.ubicacion_comercial}>
+                disabled={!texto && !filtros.origen && !filtros.autor && !filtros.atendido && !filtros.ubicacion_comercial}>
                 Limpiar filtros
               </button>
             </FiltrosListado>

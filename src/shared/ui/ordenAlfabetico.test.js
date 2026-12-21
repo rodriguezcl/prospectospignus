@@ -70,7 +70,7 @@ test("seguimiento delega filtros y paginación al servidor", async () => {
   });
   assert.deepEqual(llamadas, [
     [
-      "listar_casos_041",
+      "listar_casos_053",
       {
         p_pagina: 1,
         p_estado: "recuperacion",

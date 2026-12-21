@@ -7,6 +7,7 @@ import { RegistrosInicialesPagina } from "../../features/registros-iniciales/ind
 import {
   OportunidadesPagina,
   ContinuarRegistro,
+  AtencionProspecto,
 } from "../../features/oportunidades/index.js";
 import { VentasPagina } from "../../features/ventas/index.js";
 import { PromocionesPagina } from "../../features/promociones/index.js";
@@ -36,6 +37,7 @@ import {
   productos,
   condiciones,
   informes,
+  supervision,
 } from "../configuracion/servicios.js";
 import { AccesoProtegido } from "./AccesoProtegido.jsx";
 import { RecuperacionComercial } from "./RecuperacionComercial.jsx";
@@ -78,9 +80,21 @@ export function RutasAplicacion() {
             element={
               <InicioPagina
                 key={perfil?.id}
-                accesos={tareasPara(perfil.rol)}
+                accesos={perfil ? tareasPara(perfil.rol) : []}
                 gestion={resumenInicio}
                 perfil={perfil}
+                renderPendientes={({ responsable, revision, mes }) =>
+                  perfil.rol !== "agente" && (
+                    <SupervisionPagina
+                      compacto
+                      perfil={perfil}
+                      gestion={supervision}
+                      persona={responsable}
+                      mes={mes}
+                      revision={revision}
+                    />
+                  )
+                }
                 renderRendimiento={({ mes, responsable, revision }) => (
                   <PanelRendimiento
                     key={`${perfil.id}-${mes}-${responsable}-${revision}`}
@@ -161,7 +175,25 @@ export function RutasAplicacion() {
               path="usuarios"
               element={<UsuariosPagina gestion={usuarios} />}
             />
-            <Route path="supervision" element={<SupervisionPagina />} />
+            <Route
+              path="supervision"
+              element={
+                <SupervisionPagina
+                  key={perfil?.id}
+                  perfil={perfil}
+                  gestion={supervision}
+                  renderAtencion={(fila, actualizada) => (
+                    <AtencionProspecto
+                      atencion={fila.atencion}
+                      nombreProspecto={fila.nombre}
+                      perfil={perfil}
+                      gestion={oportunidades}
+                      actualizada={actualizada}
+                    />
+                  )}
+                />
+              }
+            />
             <Route
               path="informes"
               element={

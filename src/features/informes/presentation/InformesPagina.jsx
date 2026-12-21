@@ -90,7 +90,7 @@ export function PanelRendimiento({
   const [datos, establecer] = useState(null),
     [error, fallar] = useState("");
   const [origen, cambiarOrigen] = useState(""),
-    [rol, cambiarRol] = useState("vendedor");
+    [rol, cambiarRol] = useState("");
   const [revision, recargar] = useState(0),
     [seleccion, seleccionar] = useState(null);
   const [detalle, detallar] = useState(null),
@@ -148,6 +148,11 @@ export function PanelRendimiento({
   const propia = filas.find((f) => f.id === (responsable || perfil.id));
   const individual = Boolean(responsable) || !admin;
   const resumen = individual ? propia : datos?.empresa;
+  const desglose =
+    datos?.desglose?.[individual ? responsable || perfil.id : "empresa"];
+  const realizadas = datos?.actividad?.filter(
+    (a) => !responsable || a.persona === responsable,
+  );
   return (
     <section aria-label="Rendimiento comercial" className="rendimiento">
       {!compacto && (
@@ -177,6 +182,7 @@ export function PanelRendimiento({
               >
                 <option value="vendedor">Vendedores</option>
                 <option value="agente">Agentes</option>
+                <option value="administrador">Administradores</option>
                 <option value="">Todo el equipo</option>
               </select>
             </label>
@@ -197,6 +203,48 @@ export function PanelRendimiento({
         <p role="status">Cargando rendimiento…</p>
       ) : (
         <>
+          {admin && !individual && (
+            <h2 className="h5">Total empresa · {mes}</h2>
+          )}
+          {desglose && (
+            <p>
+              Ventas directas en Agenda · {desglose.agenda} · Con negociación ·{" "}
+              {desglose.negociacion} · Abono mensual informado ·{" "}
+              {desglose.mensual == null ? "—" : dinero(desglose.mensual)}
+            </p>
+          )}
+          {realizadas && (
+            <details className="mb-3">
+              <summary>
+                Visitas realizadas en el mes · {realizadas.length} actividades
+              </summary>
+              <p>
+                Por fecha de ejecución, incluidas revisitas. Comerciales ·{" "}
+                {realizadas.filter((a) => a.tipo === "visita").length} ·
+                Técnicas ·{" "}
+                {realizadas.filter((a) => a.tipo === "visita_tecnica").length} ·
+                Sin resultado clasificado ·{" "}
+                {realizadas.filter((a) => !a.resultado).length}
+              </p>
+              <ul>
+                {realizadas.map((a) => (
+                  <li key={a.id}>
+                    <Link to={"/agenda?id=" + a.id}>{a.titulo}</Link> ·{" "}
+                    {a.responsable} ·{" "}
+                    {new Date(a.fecha).toLocaleDateString("es-AR", {
+                      timeZone: "America/Argentina/Cordoba",
+                    })}{" "}
+                    ·{" "}
+                    {a.resultado === "vendida"
+                      ? "Vendida"
+                      : a.resultado === "no_vendida"
+                        ? "Sin venta"
+                        : "Sin clasificar"}
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
           <div className="rendimiento-tarjetas">
             <div className="card card-body">
               <span>Ventas del mes</span>
@@ -329,12 +377,12 @@ export function PanelRendimiento({
               resultados de la cohorte se actualizan con cierres posteriores.
             </p>
             <p>
-              Visitas realizadas declaradas en Agenda y vinculadas a un
-              caso/ciclo; no prueba de presencia. Origen no identificado y
-              precios históricos faltantes permanecen desconocidos. Un caso
-              derivado y luego recuperado puede aparecer en ambas columnas.
-              Agentes no se comparan por conversión de visitas si no tienen
-              visitas propias.
+              Visitas realizadas en Agenda con negociación o resultado directo
+              registrado. Las visitas históricas sin vínculo ni resultado quedan
+              fuera de la conversión. El origen no identificado y los precios
+              históricos faltantes permanecen desconocidos. Un caso derivado y
+              luego recuperado puede aparecer en ambas columnas. Agentes no se
+              comparan por conversión de visitas si no tienen visitas propias.
             </p>
             <p>
               Actualización:{" "}
@@ -371,15 +419,27 @@ export function PanelRendimiento({
               <ul>
                 {detalle.filas.map((f) => (
                   <li key={`${f.id}-${f.ciclo}`}>
-                    <Link to={f.directa ? `/agenda?id=${f.id}` : `/cotizaciones?id=${f.id}`}>
+                    <Link
+                      to={
+                        f.directa
+                          ? `/agenda?id=${f.id}`
+                          : `/cotizaciones?id=${f.id}`
+                      }
+                    >
                       {f.nombre} · {f.necesidad}
                     </Link>{" "}
-                    · Ciclo {f.ciclo} · {origenes[f.origen]} ·{" "}
-                    {f.resultado === "no_vendida" ? "No vendida" : f.resultado === "ganar"
-                      ? "Ganada"
-                      : f.resultado === "perder"
-                        ? "Perdida"
-                        : "Abierta"}
+                    ·{" "}
+                    {f.directa
+                      ? "Directa en Agenda"
+                      : "Negociación · Ciclo " + f.ciclo}{" "}
+                    · {origenes[f.origen]} ·{" "}
+                    {f.resultado === "no_vendida"
+                      ? "No vendida"
+                      : f.resultado === "ganar"
+                        ? "Ganada"
+                        : f.resultado === "perder"
+                          ? "Perdida"
+                          : "Abierta"}
                     {seleccion.tipo === "ventas" && ` · ${dinero(f.importe)}`}
                   </li>
                 ))}

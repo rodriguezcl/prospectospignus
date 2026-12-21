@@ -260,6 +260,30 @@ test("circuito de venta tras visita previa", async (t) => {
   await ofrecer(solicitud);
   await db.exec("begin");
   await como(admin);
+  const traspaso = await ver("select public.traspaso_053($1,$2) r", [
+    registro,
+    conVisita.version,
+  ]);
+  assert.equal(traspaso.r.casos.length, 1);
+  await ver("select public.traspaso_053($1,$2,$3,$4,$5)", [
+    registro,
+    conVisita.version,
+    b,
+    "Cambio de zona",
+    traspaso.r,
+  ]);
+  assert.equal((await atencion(registro)).vendedor_id, b);
+  assert.equal(
+    (
+      await ver("select responsable_id from public.oportunidades where id=$1", [
+        caso,
+      ])
+    ).responsable_id,
+    b,
+  );
+  await db.exec("rollback");
+  await db.exec("begin");
+  await como(admin);
   const tecnica = randomUUID();
   await ver("select public.agendar_visita_tecnica_047($1,$2,$3,$4)", [
     tecnica,
@@ -275,6 +299,23 @@ test("circuito de venta tras visita previa", async (t) => {
   assert.equal((await estado()).estado, "ganada");
   assert.equal((await atencion(registro)).vendedor_id, a);
   assert.equal((await ventas()).length, 1);
+  const mesCierre = (
+    await ver(
+      "select date_trunc('month',cerrado_en at time zone 'America/Argentina/Cordoba')::date::text mes from public.oportunidades where id=$1",
+      [caso],
+    )
+  ).mes;
+  const informe = (
+    await ver("select public.resumen_rendimiento_053($1) r", [mesCierre])
+  ).r;
+  assert.equal(informe.desglose.empresa.negociacion, 1);
+  assert.equal(informe.desglose.empresa.agenda, 0);
+  const actividad = await ver(
+    "select public.resumen_rendimiento_053(date_trunc('month',$1::timestamptz at time zone 'America/Argentina/Cordoba')::date) r",
+    [final.inicio_real],
+  );
+  assert.equal(actividad.r.actividad[0].tipo, "visita_tecnica");
+  assert.equal((await ventas())[0].ejecutor, ("vendedor" + b).toUpperCase());
   assert.equal(
     (
       await ver("select public.resumen_rendimiento($1) r", [
@@ -347,4 +388,108 @@ test("circuito de venta tras visita previa", async (t) => {
   await assert.rejects(cerrar);
   await como(b);
   assert.equal((await ventas()).length, 0);
+});
+
+test("supervisión, agenda, avisos, contactos y traspaso con visita técnica independiente", async (t) => {
+  const { db, como, admin, a, b, agente, registro } = await prepararBase(t);
+  const leer = async (sql, args = []) =>
+    (await db.query("select " + sql + " r", args)).rows[0].r;
+  const resumen = () => leer("public.supervision_053(current_date)");
+  const pendientes = () => leer("public.pendientes_agenda_053()");
+  const avisos = () => leer("public.avisos_supervision_053()");
+  assert.equal(
+    await leer(
+      "privado.plazo_laboral_053('2026-12-18 16:00-03',4,8,17)='2026-12-21 11:00-03'",
+    ),
+    true,
+  );
+  await como(a);
+  await leer("public.guardar_prospecto_con_visita_042($1,$2,$3)", [
+    registro,
+    {
+      nombre: "Persona de prueba",
+      telefono: "3511111111",
+      ubicacion: "Centro",
+      origen: "referido",
+    },
+    { inicio_previsto: new Date(Date.now() + 86400000).toISOString() },
+  ]);
+  await assert.rejects(resumen, /COMERCIAL_ACCESO/);
+  assert.deepEqual(await avisos(), []);
+  assert.equal((await pendientes()).length, 1);
+  await como(agente);
+  assert.deepEqual(await pendientes(), []);
+  await como(admin);
+  const datos = await resumen();
+  assert.equal((await leer("public.listar_casos_053()")).total, 0);
+  assert.equal(datos.contactos[0].persona, a);
+  const ver = datos.contactos[0].version;
+  await leer("public.configurar_supervision_053($1)", [
+    { ...datos.reglas, intento: 3 },
+  ]);
+  assert.equal((await resumen()).reglas.intento, 3);
+  await assert.rejects(
+    leer("public.configurar_supervision_053($1)", [datos.reglas]),
+    /COMERCIAL_CONFLICTO/,
+  );
+  await leer("public.agendar_visita_tecnica_047($1,$2,$3,$4)", [
+    randomUUID(),
+    registro,
+    admin,
+    { inicio_previsto: new Date(Date.now() + 3600000).toISOString() },
+  ]);
+  assert.equal((await pendientes()).length, 2);
+  await db.exec(
+    "reset role;update public.atencion_prospectos set tomado_en=now()-interval '8 days'",
+  );
+  await como(admin);
+  const alertas = await avisos();
+  assert.equal(alertas.length, 1);
+  await leer("public.leer_supervision_053($1)", [alertas[0].id]);
+  assert.deepEqual(await avisos(), []);
+  await como(b);
+  assert.deepEqual(await pendientes(), []);
+  const parametros = [
+    randomUUID(),
+    registro,
+    ver,
+    {
+      canal: "WhatsApp",
+      resultado: "sin_respuesta",
+      fecha: new Date(Date.now() - 30000).toISOString(),
+      proxima: new Date(Date.now() + 7200000).toISOString(),
+    },
+  ];
+  const contacto = () =>
+    leer("public.registrar_contacto_053($1,$2,$3,$4)", parametros);
+  await assert.rejects(contacto, /COMERCIAL_ACCESO/);
+  await como(a);
+  await contacto();
+  await contacto();
+  assert.equal((await pendientes()).length, 2);
+  await como(admin);
+  assert.equal((await resumen()).contactos[0].intento, true);
+  const previa = await leer("public.traspaso_053($1,$2)", [registro, ver]);
+  const trasladar = () =>
+    leer("public.traspaso_053($1,$2,$3,$4,$5)", [
+      registro,
+      ver,
+      b,
+      "Nueva zona",
+      previa,
+    ]);
+  await trasladar();
+  await assert.rejects(trasladar(), /COMERCIAL_CONFLICTO/);
+  const actual = await resumen();
+  assert.equal(actual.contactos[0].persona, b);
+  assert.equal(actual.contactos[0].intento, false);
+  assert.equal(
+    actual.pendientes.find((t) => t.tipo === "visita_tecnica").persona,
+    admin,
+  );
+  assert.equal(actual.pendientes.filter((t) => t.persona === b).length, 2);
+  await como(a);
+  assert.deepEqual(await pendientes(), []);
+  await como(b);
+  assert.equal((await pendientes()).length, 2);
 });

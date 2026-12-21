@@ -1,4 +1,5 @@
 import { clienteSupabase } from "../../infrastructure/supabase/clienteSupabase.js";
+import { componerSupervision } from "../../features/supervision/composicion.js";
 import { componerAcceso } from "../../features/autenticacion/composicion.js";
 import { componerUsuarios } from "../../features/usuarios/composicion.js";
 import { componerRegistros } from "../../features/registros-iniciales/composicion.js";
@@ -26,4 +27,5 @@ export const oportunidades = componerOportunidades(clienteSupabase, {
   catalogo: productos.leerParaCotizar,
   condiciones: condiciones.leer,
 });
-export const avisos = combinarAvisos(oportunidades, promociones, agenda);
+export const supervision = componerSupervision(clienteSupabase);
+export const avisos = combinarAvisos(oportunidades, promociones, agenda, supervision);

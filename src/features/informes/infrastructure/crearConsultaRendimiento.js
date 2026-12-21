@@ -12,7 +12,7 @@ export function crearConsultaRendimiento(cliente) {
   }
   return {
     resumen: ({ mes, origen = "" }) =>
-      consultar("resumen_rendimiento", {
+      consultar("resumen_rendimiento_053", {
         p_mes: `${mes}-01`,
         p_origen: origen || null,
       }),

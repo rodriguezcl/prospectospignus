@@ -534,7 +534,7 @@ export function TimelineDia({
   dia,
   ahora,
   vendedor,
-  usuarioId,
+  usuarioId, destacado,
   seleccionar,
   historial,
 }) {
@@ -610,12 +610,15 @@ export function TimelineDia({
           ) : (
             <li
               key={n.actividad.id}
+              id={"turno-"+n.actividad.id}
+              tabIndex={destacado===n.actividad.id?-1:undefined}
+              aria-current={destacado===n.actividad.id?"true":undefined}
               className={`agenda-hito agenda-${n.actividad.estado}${n.actividad.responsableNombre ? " agenda-equipo" : ""}`}
               style={n.actividad.responsableNombre ? {
                 "--color-responsable": colores?.get(n.actividad.vendedor_id),
               } : undefined}
             >
-              <article className="card">
+              <article className={destacado===n.actividad.id?"card border-primary border-2":"card"}>
                 <div className="card-body">
                   <div className="d-flex flex-wrap gap-2 justify-content-between">
                     <strong>{hora(n.instante)}</strong>
@@ -901,6 +904,7 @@ function AgendaAutorizada({ gestion, perfil }) {
     [ahora, setAhora] = useState(new Date());
   const [seleccion, setSeleccion] = useState(null),
     [historial, setHistorial] = useState(null),
+    [siguiente,setSiguiente]=useState(null),
     [mensaje, setMensaje] = useState("");
   const dias = diasVista(fecha, semanal),
     desde = dias[0],
@@ -971,13 +975,32 @@ function AgendaAutorizada({ gestion, perfil }) {
       window.removeEventListener("focus", cargar);
     };
   }, [gestion, perfil, responsable, desde, hasta, revision]);
+  const [pendientes,setPendientes]=useState([]);
+  const [errorPendientes,setErrorPendientes]=useState("");
+  useEffect(()=>{
+    let vivo=true;
+    if(actualizacion && gestion.pendientes) gestion.pendientes().then(lista=>{
+      if(vivo){setPendientes(lista);setErrorPendientes("")}
+    }).catch(e=>{if(vivo)setErrorPendientes(e.message)});
+    return ()=>{vivo=false}
+  },[actualizacion,gestion]);
+  const anteriores=pendientes.filter(a=>(!responsable||a.persona===responsable)&&fechaCordoba(a.fecha)<fechaCordoba(ahora));
+  const enfocado=!!enlace && filas.some(a=>a.id===enlace);
+  useEffect(()=>{
+    if(enfocado) document.getElementById("turno-"+enlace)?.focus();
+  },[enfocado,enlace,fecha]);
   function seleccionar(actividad, accion) {
     setHistorial(null);
+    setSiguiente(null);
     setSeleccion({ actividad, accion });
     setMensaje("");
   }
   async function guardar(entrada) {
     await gestion.guardar(entrada);
+    const tarea=seleccion?.actividad;
+    const caso=tarea?.oportunidad_id||entrada.datos.oportunidad_id;
+    const contacto=tarea?.registro_id||entrada.datos.registro_id;
+    setSiguiente(entrada.datos.estado_venta==="no_vendida"?(caso?{ruta:"/cotizaciones?vista=negociaciones&id="+caso,texto:"Revisar cotización y próximo paso"}:contacto?{ruta:"/prospectos?contacto="+contacto,texto:"Abrir contacto para programar seguimiento"}:null):null);
     const inicio = entrada.datos.inicio_real || entrada.datos.inicio_previsto;
     if (inicio) setFecha(fechaCordoba(inicio));
     setSeleccion(null);
@@ -992,6 +1015,7 @@ function AgendaAutorizada({ gestion, perfil }) {
     setSeleccion(null);
     setHistorial(null);
     setMensaje("");
+    setSiguiente(null);
     fn();
   }
   const colores = coloresEquipo(equipo);
@@ -1132,9 +1156,16 @@ function AgendaAutorizada({ gestion, perfil }) {
           </details>
         </div>
       </section>
+      {errorPendientes?<p role="alert">{errorPendientes}</p>:anteriores.length>0&&<details className="card p-3 mb-3">
+        <summary>Pendientes de días anteriores ({anteriores.length})</summary>
+        <ul className="mt-2 mb-0">{anteriores.map(a=><li key={a.id}>
+          <Link to={"/agenda?id="+a.id}>{mostrar(a.fecha)} · {a.nombre}</Link> · {a.estado==="en_curso"?"Sin finalizar":"Sin inicio registrado"}
+          {!esVendedor && " · "+(equipo.find(p=>p.id===a.persona)?.nombre||"Sin identificar")}
+        </li>)}</ul>
+      </details>}
       {mensaje && (
         <p className="alert alert-info" role="status">
-          {mensaje}
+          {mensaje} {siguiente&&<Link to={siguiente.ruta}>{siguiente.texto}</Link>}
         </p>
       )}
       {error && (
@@ -1175,7 +1206,7 @@ function AgendaAutorizada({ gestion, perfil }) {
               dia={dia}
               ahora={ahora}
               vendedor={esVendedor}
-              usuarioId={perfil.id}
+              usuarioId={perfil.id} destacado={enlace}
               seleccionar={seleccionar}
               historial={(a) => {
                 setSeleccion(null);

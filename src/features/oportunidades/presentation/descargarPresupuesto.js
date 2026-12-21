@@ -228,10 +228,14 @@ export function crearPdfPresupuesto(datos, logo) {
   return doc;
 }
 export async function descargarPresupuesto(datos) {
-  const respuesta = await fetch("/marca/pignus.png");
-  if (!respuesta.ok)
-    throw new Error("No se pudo cargar el logo. Reintentá la descarga.");
-  const logo = new Uint8Array(await respuesta.arrayBuffer());
+  let logo;
+  try {
+    const respuesta = await fetch("/marca/pignus.png");
+    if (respuesta.ok && respuesta.headers.get("content-type")?.includes("image/png"))
+      logo = new Uint8Array(await respuesta.arrayBuffer());
+  } catch {
+    // El encabezado también admite la marca en texto si falla la imagen.
+  }
   const doc = crearPdfPresupuesto(datos, logo);
   const nombre =
     datos.cliente.nombre

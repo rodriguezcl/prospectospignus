@@ -1,6 +1,20 @@
 # Supervisión de ventas desde Administración
 
-## Diagnóstico inicial
+## Implementación 053
+
+El administrador entra por Inicio o por Administración → Supervisión. Puede seleccionar Todo el equipo, Mi trabajo o una persona. El filtro de mes delimita los cierres. Las tareas abiertas se consultan a la fecha de corte. Cada indicador abre los registros de su grupo. Los indicadores pueden superponerse, por ejemplo una oferta puede estar vencida y carecer de seguimiento.
+
+Agenda distingue turnos en curso, pendientes de días anteriores, turnos de hoy sin inicio, lo que resta del día y las siete fechas siguientes en Córdoba. El identificador del turno permite abrirlo sin tener que buscar la semana. La hora pasada por sí sola no prueba un incumplimiento. Para asociar una visita manual se elige un contacto que ya esté a cargo del responsable. No se deducen vínculos a partir del nombre del cliente.
+
+En Prospectos, Atendido por identifica al titular actual y Cargado por al autor. Registrar contacto conserva el resultado, el momento declarado, quién lo cargó y a quién pertenecía el contacto. Sin respuesta acredita solo un intento. Una visita realizada o una oferta presentada por el responsable también evita pedirle otro primer intento. Una llamada futura se crea en Agenda y no se vincula automáticamente a una negociación. Para programar el seguimiento de una necesidad específica se utiliza Cotizaciones.
+
+Al pulsar En atención por se puede cambiar al vendedor sin liberar el contacto. La vista previa incluye las negociaciones comerciales y actividades involucradas. Se conservan las visitas técnicas y las recuperaciones. Si hay más de una negociación comercial no compartida, otros responsables incompatibles o actividad comercial en curso, se debe revisar el caso antes de transferir. Un cambio de versión invalida la confirmación anterior.
+
+Las alertas aparecen en la campana de la aplicación. Se calculan al consultar, sin servicios externos de mensajería. Los plazos iniciales son dos horas laborales para asignar y cuatro para el primer intento. La jornada inicial es de lunes a viernes de 8 a 17, sin descontar feriados. Seguimiento de ofertas y anticipación del vencimiento usan 24 horas corridas. Los horarios y plazos se editan desde Configurar alertas. Se avisa de visitas abiertas al terminar la jornada o el turno, lo que sea posterior, y de recuperaciones sin agente al detectarse. Leer un aviso no modifica el caso.
+
+En Informes, el selector Comparar filtra personas y gráficos. El total empresa conserva el alcance del mes y origen. El detalle de actividades ejecutadas se muestra con todos los orígenes. Distingue las revisitas de los casos de primera visita. El historial sin resultado clasificado se conserva sin imputar una pérdida.
+
+## Diagnóstico previo a la migración 053
 
 La primera tarea del supervisor es decidir qué contacto necesita atención hoy, quién debe intervenir y qué acción sigue. La cuenta de administrador ya permite consultar al equipo y gestionar asignaciones. Para esta revisión se conserva ese rol y se utilizan las pantallas existentes como punto de partida.
 
@@ -33,4 +47,4 @@ La primera tarea del supervisor es decidir qué contacto necesita atención hoy,
 - [Agenda del equipo](../src/features/agenda/application/crearGestionAgenda.js) y [permisos del circuito comercial](../src/features/oportunidades/domain/circuito.js).
 - [Informes comerciales](../src/features/informes/presentation/InformesPagina.jsx) y [resultados de visitas y ventas](../supabase/migrations/202612210051_resultados_visitas.sql).
 
-Este diagnóstico se basa en el código y en casos locales de prueba. La propuesta de tablero todavía no está implementada. Para medir el tiempo hasta el primer contacto conviene acordar primero qué evento demuestra una respuesta real del cliente.
+Las pruebas de integración de la migración 053 se encuentran en `supabase/tests/circuito-vendedor.test.js`. Los criterios de agrupación de pendientes tienen pruebas en `src/features/supervision/domain/cartera.test.js`.

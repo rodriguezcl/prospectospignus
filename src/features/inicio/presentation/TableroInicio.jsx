@@ -1,7 +1,7 @@
 import { Modal } from "../../../shared/ui/Modal.jsx";
 import { ordenarAlfabeticamente } from "../../../shared/ui/ordenAlfabetico.js";
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { construirTablero, mesCordoba } from "../domain/tablero.js";
 import { GraficoRegistros } from "./GraficoRegistros.jsx";
 import "./tablero.css";
@@ -143,9 +143,23 @@ export function GraficosResultados({ tablero, administrador, seleccionar }) {
   );
 }
 
-export function TableroInicio({ gestion, perfil, renderRendimiento, accesos }) {
-  const [mes, cambiarMes] = useState(() => mesCordoba());
-  const [responsable, cambiarResponsable] = useState("");
+export function TableroInicio({
+  gestion,
+  perfil,
+  renderRendimiento,
+  renderPendientes,
+  accesos,
+}) {
+  const [consulta, cambiarConsulta] = useSearchParams();
+  const mes = /^\d{4}-(0[1-9]|1[0-2])$/.test(consulta.get("mes"))
+    ? consulta.get("mes")
+    : mesCordoba();
+  const responsable =
+    perfil.rol === "administrador" ? consulta.get("persona") || "" : "";
+  const cambiarMes = (valor) =>
+    cambiarConsulta({ mes: valor, persona: responsable }, { replace: true });
+  const cambiarResponsable = (persona) =>
+    cambiarConsulta({ mes, persona }, { replace: true });
   const [datos, cambiarDatos] = useState(null);
   const [error, fallar] = useState("");
   const [revision, recargar] = useState(0);
@@ -216,13 +230,16 @@ export function TableroInicio({ gestion, perfil, renderRendimiento, accesos }) {
                 onChange={(e) => cambiarResponsable(e.target.value)}
               >
                 <option value="">Todo el equipo</option>
+                <option value={perfil.id}>Mi trabajo</option>
                 {datos &&
-                  ordenarAlfabeticamente(datos.perfiles).map((p) => (
+                  ordenarAlfabeticamente(
+                    datos.perfiles.filter((p) => p.id !== perfil.id),
+                  ).map((p) => (
                     <option key={p.id} value={p.id}>
                       {p.nombre}
                     </option>
                   ))}
-                {!datos && responsable && (
+                {!datos && responsable && responsable !== perfil.id && (
                   <option value={responsable}>Responsable seleccionado</option>
                 )}
               </select>
@@ -246,6 +263,7 @@ export function TableroInicio({ gestion, perfil, renderRendimiento, accesos }) {
           ))}
         </nav>
       )}
+      {renderPendientes?.({ responsable, revision, mes })}
       {renderRendimiento?.({ mes, responsable, revision })}
       <details className="tablero-ayuda">
         <summary>Criterios de captación y pendientes</summary>
@@ -363,45 +381,45 @@ export function TableroInicio({ gestion, perfil, renderRendimiento, accesos }) {
               seleccionar={seleccionar}
             />
           </details>
-          <section className="card card-body">
-            <h2 className="h5">
-              Para atender ahora <small>· cartera actual</small>
-            </h2>
-            <div className="pendientes-tablero">
-              {[
-                ["Visitas próximas · 7 días", t.visitasProximas, "azul"],
-                [
-                  "Visitas pendientes de actualizar",
-                  t.visitasVencidas,
-                  "ambar",
-                ],
-                ["Seguimientos vencidos", t.seguimientos, "rojo"],
-                ...(perfil.rol !== "vendedor"
-                  ? [
-                      ["Recuperaciones asignadas", t.recuperaciones, "violeta"],
-                      ...(!responsable
-                        ? [
-                            [
-                              "Recuperaciones sin asignar",
-                              t.sinAsignar,
-                              "ambar",
-                            ],
-                          ]
-                        : []),
-                    ]
-                  : []),
-              ].map(([titulo, filas, color]) => (
-                <button
-                  key={titulo}
-                  className={`pendiente-item tono-${color}`}
-                  onClick={() => seleccionar(titulo, filas)}
-                >
-                  <strong>{filas.length}</strong>
-                  <span>{titulo}</span>
-                </button>
-              ))}
-            </div>
-          </section>
+          {!admin && (
+            <section className="card card-body">
+              <h2 className="h5">
+                Para atender ahora <small>· cartera actual</small>
+              </h2>
+              <div className="pendientes-tablero">
+                {[
+                  ["Seguimientos vencidos", t.seguimientos, "rojo"],
+                  ...(perfil.rol !== "vendedor"
+                    ? [
+                        [
+                          "Recuperaciones asignadas",
+                          t.recuperaciones,
+                          "violeta",
+                        ],
+                        ...(!responsable
+                          ? [
+                              [
+                                "Recuperaciones sin asignar",
+                                t.sinAsignar,
+                                "ambar",
+                              ],
+                            ]
+                          : []),
+                      ]
+                    : []),
+                ].map(([titulo, filas, color]) => (
+                  <button
+                    key={titulo}
+                    className={`pendiente-item tono-${color}`}
+                    onClick={() => seleccionar(titulo, filas)}
+                  >
+                    <strong>{filas.length}</strong>
+                    <span>{titulo}</span>
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
           {detalle && (
             <Modal
               titulo={`${detalle.titulo} · ${detalle.filas.length}`}

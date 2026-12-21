@@ -128,12 +128,13 @@ export function crearRepositorioRegistros(cliente) {
       pagina = 0,
       busqueda = "",
       origen = "",
-      autor = "",
+      autor = "", atendido = "",
       ubicacion_comercial = "",
     } = {}) {
       let consulta = cliente
         .from("registros_iniciales")
-        .select(campos, { count: "exact" });
+        .select(atendido ? campos+",atencion_prospectos!inner(vendedor_id)" : campos, { count: "exact" });
+      if(atendido) consulta=atendido==="libres"?consulta.is("atencion_prospectos.vendedor_id",null):consulta.eq("atencion_prospectos.vendedor_id",atendido);
       if (busqueda.trim())
         consulta = consulta.ilike(
           "nombre",

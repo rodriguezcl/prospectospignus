@@ -1,6 +1,12 @@
 import { TableroInicio } from "./TableroInicio.jsx";
 
-export function InicioPagina({ gestion, perfil, renderRendimiento, accesos }) {
+export function InicioPagina({
+  gestion,
+  perfil,
+  renderRendimiento,
+  renderPendientes,
+  accesos,
+}) {
   return (
     <TableroInicio
       key={perfil.id}
@@ -8,6 +14,7 @@ export function InicioPagina({ gestion, perfil, renderRendimiento, accesos }) {
       accesos={accesos}
       perfil={perfil}
       renderRendimiento={renderRendimiento}
+      renderPendientes={renderPendientes}
     />
   );
 }
