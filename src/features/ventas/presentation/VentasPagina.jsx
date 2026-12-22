@@ -156,14 +156,14 @@ export function VentasPagina({ gestion, perfil }) {
           Cada caso se cuenta una sola vez.
         </p>
       </details>
-      <div className="vistas-listado" role="group" aria-label="Resultados comerciales">
+      {perfil.rol !== "agente" && <div className="vistas-listado" role="group" aria-label="Resultados comerciales">
         {[false, true].map((valor) => (
           <button type="button" key={String(valor)} aria-pressed={sinVenta === valor}
             onClick={() => { cambiarVista(valor); cambiarResponsable(""); paginar(0); }}>
             {valor ? "Visitas sin venta" : "Ventas confirmadas"}
           </button>
         ))}
-      </div>
+      </div>}
       <div className="card">
         <div className="card-body">
           <div className="filtros-listado">

@@ -141,10 +141,9 @@ test("prospectos: un solo módulo y recuperación como filtro sin etapas ajenas"
     }),
   );
   assert.ok(html.includes("Recuperación comercial"));
-  assert.ok(html.includes('value="recuperacion"'));
-  assert.ok(!html.includes('value="ganada"'));
-  assert.ok(!html.includes('value="visita"'));
-  assert.ok(html.includes("/cotizaciones?nueva=si"));
+  assert.ok(!html.includes("/cotizaciones?nueva=si"));
+  assert.ok(html.includes("Consultando recuperaciones"));
+  assert.ok(!html.includes("Nueva cotización"));
 });
 test("ventas: adaptador envía filtros sin identidad del actor y traduce migración pendiente", async () => {
   const gestion = crearConsultaVentas({

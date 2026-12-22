@@ -83,6 +83,7 @@ export function SupervisionPagina({
   mes,
   revision,
   renderAtencion,
+  renderAgentes,
 }) {
   const [params, set] = useSearchParams();
   const admin = perfil.rol === "administrador";
@@ -418,12 +419,14 @@ export function SupervisionPagina({
             <button className="btn btn-outline-primary" onClick={recargar}>
               Actualizar
             </button>
+            <Link className="btn btn-outline-primary" to="/agenda?llamadas=1">Agenda de llamadas</Link>
             <Reglas
               gestion={gestion}
               reglas={datos.reglas}
               recargar={recargar}
             />
           </div>
+          {renderAgentes?.(periodo,quien)}
         </>
       ) : (
         <div className="d-flex justify-content-between flex-wrap">

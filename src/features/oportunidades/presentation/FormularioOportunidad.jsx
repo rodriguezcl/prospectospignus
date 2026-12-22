@@ -515,7 +515,7 @@ export function FormularioOportunidad({
                 }
                 tipo="textarea"
                 valor={
-                  accion === "derivar" && propuesta
+                  accion === "perder" && recuperacion && propuesta ? condicionesDeVenta(propuesta) : accion === "derivar" && propuesta
                     ? `Propuesta ofrecida ${propuesta.codigo_interno || propuesta.detalle.codigo}. Inicial: ${monedaArgentina(propuesta.detalle.total)}. Abono: ${monedaArgentina(propuesta.detalle.abono, "no corresponde")}. Pago: ${resumenPago(propuesta.detalle.pago)}.`
                     : undefined
                 }

@@ -119,6 +119,8 @@ export function crearRepositorioOportunidades(cliente) {
         p_catalogo: catalogo,
         p_selecciones: selecciones,
       }),
+    metricas: (mes) => rpc("metricas_agente_054",{p_mes:mes+"-01"}),
+    cartera: (mes) => rpc("cartera_agente_054", {p_mes:mes+"-01"}),
     atencion: (id) => rpc("atencion_prospecto_039", { p_registro: id }),
     traspaso: (a, vendedor, motivo, previa) =>
       rpc("traspaso_053", {

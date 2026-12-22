@@ -110,7 +110,9 @@ test("simpleza: menú conserva rutas y límites por rol; solo pendientes se plie
     assert.equal(html.includes('href="/usuarios"'), rol === "administrador");
     assert.equal(html.includes('href="/productos"'), rol === "administrador");
     assert.equal(html.includes("Catálogo comercial"), rol === "administrador");
-    assert.equal(html.includes('href="/agenda"'), rol !== "agente");
+    assert.ok(html.includes('href="/agenda"'));
+    assert.equal(html.includes('Agenda de llamadas'), rol === "agente");
+    assert.equal(html.includes('href="/cotizaciones"'), rol !== "agente");
     assert.equal(html.includes('href="/recuperacion"'), rol !== "vendedor");
     assert.equal(
       html.includes('class="menu-secundario"'),
@@ -123,7 +125,8 @@ test("simpleza: menú conserva rutas y límites por rol; solo pendientes se plie
 test("el buscador entiende tareas y conserva los límites del menú y de Inicio", () => {
   for (const rol of ["administrador", "vendedor", "agente"]) {
     const rutas = (consulta) => buscarDestinos(rol, consulta).map((e) => e.ruta);
-    assert.ok(rutas("COTIZACION nueva").includes("/cotizaciones?nueva=si"));
+    assert.equal(rutas("COTIZACION nueva").includes("/cotizaciones?nueva=si"), rol!=="agente");
+    if(rol==="agente")assert.ok(rutas("presupuesto").includes("/recuperacion"));
     assert.ok(rutas("cargar cliente").includes("/prospectos?nuevo=1"));
     assert.equal(rutas("precios").includes("/productos"), rol === "administrador");
     assert.equal(rutas("recuperación").includes("/recuperacion"), rol !== "vendedor");
@@ -140,18 +143,13 @@ test("simpleza: alta de cuenta a demanda sin perder validación ni gestión", ()
   assert.match(html, /Cuentas del equipo/);
   assert.match(html, /Permisos y eliminación/);
 });
-test("simpleza: todos los roles conservan alta directa y ayuda accesible en Prospectos", () => {
+test("simpleza: el agente trabaja desde recuperación, sin altas de cotización ajenas a su rol", () => {
   for (const rol of ["administrador", "vendedor", "agente"]) {
-    const html = dibujar(OportunidadesPagina, {
-      gestion: {},
-      perfil: { id: rol, rol },
-    });
-    assert.match(html, /href="\/prospectos\?nuevo=1"/);
-    assert.match(html, /<summary>Cómo funciona esta bandeja<\/summary>/);
-    assert.equal(
-      html.includes("Disponible para recibir recuperaciones"),
-      rol === "agente",
-    );
+    const html = dibujar(OportunidadesPagina, {gestion:{},perfil:{id:rol,rol},soloRecuperacion:rol==="agente"});
+    assert.equal(html.includes("/prospectos?nuevo=1"),rol!=="agente");
+    assert.equal(html.includes("Cómo funciona esta bandeja"),rol!=="agente");
+    assert.equal(html.includes("Consultando recuperaciones"),rol==="agente");
+    assert.equal(html.includes("/cotizaciones?nueva=si"),rol!=="agente");
   }
 });
 test("simpleza: venta compacta preserva condiciones, atribución y confirmación", () => {

@@ -14,7 +14,7 @@ import { IconoAccion } from "../../../shared/ui/IconoAccion.jsx";
 import { VisitaInicial } from "./VisitaInicial.jsx";
 import { VisitaTecnica } from "./VisitaTecnica.jsx";
 
-const sinFiltros = { pagina: 0, busqueda: "", origen: "", autor: "", atendido:"", ubicacion_comercial: "" };
+const sinFiltros = { pagina: 0, busqueda: "", origen: "", autor: "", atendido:"", situacion:"", ubicacion_comercial: "" };
 const fecha = (valor) =>
   new Intl.DateTimeFormat("es-AR", {
     dateStyle: "short",
@@ -186,7 +186,7 @@ export function RegistrosInicialesPagina({
           ? "Prospecto guardado y visita agendada. El contacto quedó reservado para vos."
           : detalle.version
             ? "Cambios guardados."
-            : perfil.rol==="vendedor" ? "Prospecto guardado a tu cargo. Podés agendar una visita o preparar una cotización." : "Prospecto guardado.",
+            : perfil.rol==="vendedor" ? "Prospecto guardado a tu cargo. Podés agendar una visita o preparar una cotización." : perfil.rol === "agente" ? "Prospecto guardado. Quedó disponible para los vendedores activos con un aviso en la campana." : "Prospecto guardado.",
       );
       marcarModificado(false);
       cambiarParametros(detalle.version ? retorno : { contacto: detalle.id }, { replace: true });
@@ -571,6 +571,17 @@ export function RegistrosInicialesPagina({
                 }))
               }
             />
+            {perfil.rol === "agente" && <label className="mb-3">Seguimiento de mis cargas
+              <select className="form-select" value={filtros.situacion}
+                onChange={e=>cambiarFiltros({...filtros, pagina:0, autor:"", situacion:e.target.value})}>
+                <option value="">Todos los prospectos</option>
+                <option value="pendiente">Pendientes de asignación</option>
+                <option value="asignado">Asignados a vendedor</option>
+                <option value="visita">Con visita programada</option>
+                <option value="negociacion">En negociación</option>
+                <option value="venta">Vendidos</option>
+              </select>
+            </label>}
             <FiltrosListado activos={[filtros.origen, filtros.autor, filtros.atendido].filter(Boolean).length} busqueda={
               <div>
                 <label htmlFor="buscar-registros" className="form-label">
@@ -611,7 +622,7 @@ export function RegistrosInicialesPagina({
                   Cargado por
                 </label>
                 <select
-                  id="filtrar-autor"
+                  id="filtrar-autor" disabled={!!filtros.situacion}
                   name="autor"
                   className="form-select"
                   value={filtros.autor}
@@ -631,7 +642,7 @@ export function RegistrosInicialesPagina({
                  {catalogos.perfiles.map(p=><option value={p.id} key={p.id}>{p.nombre}</option>)}
                 </select></label>}
               <button className="btn btn-outline-secondary" onClick={limpiar}
-                disabled={!texto && !filtros.origen && !filtros.autor && !filtros.atendido && !filtros.ubicacion_comercial}>
+                disabled={!texto && !filtros.situacion && !filtros.origen && !filtros.autor && !filtros.atendido && !filtros.ubicacion_comercial}>
                 Limpiar filtros
               </button>
             </FiltrosListado>

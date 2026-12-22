@@ -13,7 +13,7 @@ export const menu = [
         ruta: "/agenda",
         titulo: "Agenda",
         icono: "bi-calendar-week",
-        roles: ["vendedor", "administrador"],
+        roles: ["vendedor", "administrador", "agente"],
       },
       {
         ruta: "/prospectos",
@@ -23,6 +23,7 @@ export const menu = [
       {
         ruta: "/cotizaciones",
         titulo: "Cotizaciones",
+        roles: ["vendedor", "administrador"],
         icono: "bi-people-fill",
       },
       {
@@ -47,7 +48,11 @@ export const menu = [
     grupo: "ADMINISTRACIÓN",
     soloAdministrador: true,
     elementos: [
-      { ruta: "/supervision", titulo: "Supervisión", icono: "bi-person-check-fill" },
+      {
+        ruta: "/supervision",
+        titulo: "Supervisión",
+        icono: "bi-person-check-fill",
+      },
       { ruta: "/usuarios", titulo: "Usuarios", icono: "bi-person-plus-fill" },
       {
         ruta: "/productos",
@@ -81,9 +86,13 @@ export function menuPara(rol) {
     .filter((grupo) => !grupo.soloAdministrador || rol === "administrador")
     .map((grupo) => ({
       ...grupo,
-      elementos: grupo.elementos.filter(
-        (e) => !e.roles || e.roles.includes(rol),
-      ),
+      elementos: grupo.elementos
+        .filter((e) => !e.roles || e.roles.includes(rol))
+        .map((e) =>
+          rol === "agente" && e.ruta === "/agenda"
+            ? { ...e, titulo: "Agenda de llamadas" }
+            : e,
+        ),
     }));
 }
 
@@ -95,37 +104,56 @@ export function tareasPara(rol) {
       icono: "bi-person-plus-fill",
       claves: "crear cargar alta cliente contacto",
     },
-    ...(rol === "administrador"
+    ...(rol === "agente"
       ? [
           {
-            titulo: "Agendar visita técnica",
-            ruta: "/prospectos?agendar=1",
+            titulo: "Llamadas de hoy",
+            ruta: "/agenda?grupo=hoy",
             icono: "bi-calendar-week",
-            claves: "asignar programar responsable",
+            claves: "contactar seguimiento pendientes llamar",
+          },
+          {
+            titulo: "Mis recuperaciones",
+            ruta: "/recuperacion",
+            icono: "bi-kanban-fill",
+            claves:
+              "recuperación comercial cotizar cotizaciones propuesta presupuesto negociación venta pdf",
           },
         ]
-      : rol === "vendedor"
-        ? [
-            {
-              titulo: "Agendar visita",
-              ruta: "/agenda?nueva=visita",
-              icono: "bi-calendar-week",
-              claves: "registrar actividad comercial programar",
-            },
-          ]
-        : []),
-    {
-      titulo: "Nueva cotización",
-      ruta: "/cotizaciones?nueva=si",
-      icono: "bi-calculator",
-      claves: "cotizar preparar presupuesto oferta pdf",
-    },
-    {
-      titulo: "Ver negociaciones",
-      ruta: "/cotizaciones?vista=negociaciones",
-      icono: "bi-people-fill",
-      claves: "seguir seguimiento retomar cotizaciones registrar venta anular",
-    },
+      : [
+          ...(rol === "administrador"
+            ? [
+                {
+                  titulo: "Agendar visita técnica",
+                  ruta: "/prospectos?agendar=1",
+                  icono: "bi-calendar-week",
+                  claves: "asignar programar responsable",
+                },
+              ]
+            : rol === "vendedor"
+              ? [
+                  {
+                    titulo: "Agendar visita",
+                    ruta: "/agenda?nueva=visita",
+                    icono: "bi-calendar-week",
+                    claves: "registrar actividad comercial programar",
+                  },
+                ]
+              : []),
+          {
+            titulo: "Nueva cotización",
+            ruta: "/cotizaciones?nueva=si",
+            icono: "bi-calculator",
+            claves: "cotizar preparar presupuesto oferta pdf",
+          },
+          {
+            titulo: "Ver negociaciones",
+            ruta: "/cotizaciones?vista=negociaciones",
+            icono: "bi-people-fill",
+            claves:
+              "seguir seguimiento retomar cotizaciones registrar venta anular",
+          },
+        ]),
   ];
 }
 
@@ -145,10 +173,20 @@ export function buscarDestinos(rol, texto) {
   const secciones = menuPara(rol)
     .filter((g) => !g.plegable)
     .flatMap((g) => g.elementos);
-  return [...tareasPara(rol), ...secciones].filter(
-    ({ titulo, claves, ruta }) => {
-      const indice = normalizar([titulo, claves, sinonimos[ruta]].join(" "));
-      return palabras.every((p) => indice.includes(p));
-    },
-  );
+  const tareas = tareasPara(rol);
+  return [
+    ...tareas,
+    ...secciones.filter((s) => !tareas.some((t) => t.ruta === s.ruta)),
+  ].filter(({ titulo, claves, ruta }) => {
+    const indice = normalizar(
+      [
+        titulo,
+        claves,
+        rol === "agente" && ruta === "/agenda"
+          ? "llamadas contacto calendario"
+          : sinonimos[ruta],
+      ].join(" "),
+    );
+    return palabras.every((p) => indice.includes(p));
+  });
 }

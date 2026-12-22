@@ -6,6 +6,8 @@ const campos = [
   ["asignacion", "Prospecto sin vendedor (horas laborales)", 1, 168],
   ["intento", "Asignado sin primer intento (horas laborales)", 1, 168],
   ["seguimiento", "Oferta sin seguimiento (horas corridas)", 1, 240],
+  ["llamada", "Anticipación de llamada (minutos)", 1, 1440],
+  ["sin_gestion", "Recuperación sin gestión (horas corridas)", 1, 720],
   ["vencimiento", "Anticipación al vencimiento (horas)", 1, 120],
 ];
 export function Reglas({ gestion, reglas, recargar }) {
@@ -47,7 +49,7 @@ export function Reglas({ gestion, reglas, recargar }) {
           error={error}
         >
           <p>
-            Para todos los administradores. El horario laboral se calcula de
+            Los plazos de llamadas y recuperaciones se aplican a los agentes. El horario laboral se calcula de
             lunes a viernes en Córdoba, sin descontar feriados.
           </p>
           <form onSubmit={guardar}>

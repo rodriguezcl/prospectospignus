@@ -1,6 +1,8 @@
 import { validarOperacion } from "../domain/circuito.js";
 export function crearGestionOportunidades(repositorio, referencias = {}) {
   return {
+    metricas: repositorio.metricas,
+    cartera: repositorio.cartera,
     contactos: repositorio.contactos,
     atencion: repositorio.atencion,
     tomarProspecto: repositorio.tomarProspecto,

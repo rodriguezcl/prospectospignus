@@ -5,7 +5,22 @@ import {
   validarOperacion,
   fechaCordoba,
 } from "./circuito.js";
+import { agruparRecuperaciones } from "./recuperacion.js";
 import { validarInteres } from "./interesComercial.js";
+
+test("recuperaciones separa pendientes propios, cola y cierres por hora de Córdoba",()=>{
+ const ahora=Date.parse("2026-12-22T01:00:00Z");
+ const caso=(id,horas,persona="a")=>({id,nombre:id,estado:"recuperacion",fecha:new Date(ahora+horas*3600000).toISOString(),persona});
+ const datos={llamadas:[],anticipacion:24,casos:[caso("otro",-2,"b"),caso("posterior",2),caso("sin dueño",-1,null),caso("vencido",-2),{...caso("hoy",1),vence:new Date(ahora+5000).toISOString()},{...caso("venta",-3),estado:"ganada"}]};
+ const g=agruparRecuperaciones(datos,ahora,"a");
+ assert.deepEqual(g.propias.map(c=>c.id),["vencido","hoy","posterior"]);
+ assert.equal(g.hoy.length,1);
+ assert.equal(g.ventas.length,1);
+ assert.equal(g.vencer.length,1);
+ assert.equal(g.vencidas.length,1);
+ assert.equal(g.futuras.length,1);
+ assert.equal(agruparRecuperaciones(datos,ahora).libres.length,1);
+});
 
 test("alta estructurada: notas opcionales y servicios combinados sin duplicar", () => {
   const datos = {

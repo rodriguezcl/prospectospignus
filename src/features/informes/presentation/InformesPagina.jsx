@@ -472,7 +472,7 @@ export function PanelRendimiento({
   );
 }
 
-export function InformesPagina({ gestion, perfil }) {
+export function InformesPagina({ gestion, perfil, renderAgentes }) {
   const [consulta] = useSearchParams();
   const [mes, cambiarMes] = useState(() => {
     const pedido = consulta.get("mes");
@@ -501,6 +501,7 @@ export function InformesPagina({ gestion, perfil }) {
           }}
         />
       </label>
+      {renderAgentes?.(mes)}
       <PanelRendimiento gestion={gestion} perfil={perfil} mes={mes} />
     </>
   );

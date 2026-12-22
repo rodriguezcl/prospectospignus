@@ -33,6 +33,7 @@ import {
   subcategorias,
   adicionalCompatible,
 } from "../domain/alternativas.js";
+import { ComparacionAgente } from "./ComparacionAgente.jsx";
 import { calcularPago } from "../domain/pago.js";
 import { totalConceptos } from "../domain/propuesta.js";
 import { serviciosInteres } from "../domain/interesComercial.js";
@@ -399,6 +400,23 @@ export function PropuestaComercial({
     elegirMeses(0);
     invalidar();
   }
+  const gestionAgente =
+    perfil.rol === "agente" && oportunidad.estado === "recuperacion";
+  const ultimoPedido = useRef(0);
+  useEffect(() => {
+    if (
+      !gestionAgente ||
+      !referencias ||
+      !puedeEditar ||
+      !apertura ||
+      ultimoPedido.current === apertura
+    )
+      return;
+    ultimoPedido.current = apertura;
+    if (historial[0]?.ciclo === oportunidad.ciclo && !revisando)
+      mejorarOferta();
+    requestAnimationFrame(() => enfocarPanel(armado.current || panel.current));
+  }, [apertura, referencias, gestionAgente, puedeEditar, historial, revisando]);
   if (!referencias)
     return (
       <div className="my-3">
@@ -486,6 +504,85 @@ export function PropuestaComercial({
       errorPago = e.message;
     }
 
+  function mejorarOferta() {
+    revisar(true);
+    if (!gestionAgente && avisoBorrador && kitId) {
+      requestAnimationFrame(() => enfocarPanel(armado.current));
+      return;
+    }
+    try {
+      const ultima = historial[0],
+        c = ultima.detalle.conceptos[0],
+        s = c.seleccion;
+      const item = catalogo.items.find((i) => i.id === s.kit_id);
+      if (!item) throw new Error("El plan o kit ya no está disponible.");
+      restaurarSeleccion({
+        servicio: item.servicio,
+        familiaId: s.familia_id,
+        modalidadEquipo: item.modalidad,
+        kitId: s.kit_id,
+        subcategoria: s.ubicacion_alarma || s.subcategoria || "sin_monitoreo",
+        extras: Object.fromEntries(
+          s.extras.map((e) => [
+            e.item_id,
+            {
+              activo: true,
+              cantidad: e.cantidad,
+              bajos: e.bajos,
+              bonificados: e.bonificados,
+              telefonicos: e.telefonicos,
+            },
+          ]),
+        ),
+        nivel: s.nivel,
+        nivelAbono: c.nivel_abono || "alto",
+        meses: c.meses_congelamiento || 0,
+      });
+      invalidar();
+      agregarConceptos([]);
+      elegirEfectivo("0");
+      elegirMedio("debito");
+      elegirCuotas(1);
+      if (
+        !gestionAgente &&
+        !propuestaVencida(ultima) &&
+        !requiereEvaluacionRemota(catalogo, s.kit_id) &&
+        ultima.catalogo_version === referencias.catalogo.version &&
+        ultima.condiciones_version === referencias.condiciones.version
+      ) {
+        validarNivelesSeleccion(
+          catalogo,
+          { ...s, nivel_abono: c.nivel_abono },
+          telefonico,
+        );
+        generar(
+          generarAlternativas({
+            distribucionManual: true,
+            catalogo,
+            familiaId: s.familia_id,
+            kitId: s.kit_id,
+            nivel: s.nivel,
+            subcategoria: s.ubicacion_alarma || s.subcategoria,
+            telefonico,
+            extras: s.extras,
+          }),
+        );
+        mostrarConfiguracion(false);
+        avisarBorrador(
+          "Propuesta recuperada para preparar una nueva revisión. La propuesta original se conserva.",
+        );
+      } else {
+        mostrarConfiguracion(true);
+        avisarBorrador(
+          ultima.detalle.conceptos.length > 1
+            ? "La oferta incluía varios conceptos. Recuperamos el primero. Revisá todos los equipos antes de continuar."
+            : "Recuperamos el plan o kit y los adicionales. Revisá precios, abono y forma de pago antes de ofrecer la nueva versión.",
+        );
+      }
+    } catch (e) {
+      fallar(e.message);
+    }
+  }
   async function confirmar() {
     fallar("");
     ocupar(true);
@@ -615,7 +712,8 @@ export function PropuestaComercial({
   }
   const hayOferta = historial[0]?.ciclo === (oportunidad.ciclo || 1);
   const mostrarCotizador =
-    puedeEditar && (!hayOferta || revisando || apertura > 0);
+    puedeEditar &&
+    (!hayOferta || revisando || (!gestionAgente && apertura > 0));
   const visitas = oportunidad.atencion?.visitas || [];
   const vinculables = visitas.some(
     (v) => v.oportunidad_id === oportunidad.id && v.ciclo === oportunidad.ciclo,
@@ -752,101 +850,24 @@ export function PropuestaComercial({
           </ul>
           <p>Forma de pago: {resumenPago(historial[0].detalle.pago)}</p>
           <div className="acciones-registro pie-acciones acciones-ofrecimiento">
-            {registrarVenta && hayOferta && historial.some(p =>
-              p.ciclo === oportunidad.ciclo && !propuestaVencida(p)
-            ) && (
-              <button
-                type="button"
-                className="btn btn-primary"
-                onClick={registrarVenta}
-              >
-                Registrar venta
-              </button>
-            )}
-            {puedeEditar && (
+            {registrarVenta &&
+              hayOferta &&
+              historial.some(
+                (p) => p.ciclo === oportunidad.ciclo && !propuestaVencida(p),
+              ) && (
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={registrarVenta}
+                >
+                  Registrar venta
+                </button>
+              )}
+            {!gestionAgente && puedeEditar && (
               <button
                 type="button"
                 className="btn btn-outline-primary"
-                onClick={() => {
-                  revisar(true);
-                  if (avisoBorrador && kitId) {
-                    requestAnimationFrame(() => enfocarPanel(armado.current));
-                    return;
-                  }
-                  try {
-                    const ultima = historial[0],
-                        c = ultima.detalle.conceptos[0],
-                      s = c.seleccion;
-                    const item = catalogo.items.find((i) => i.id === s.kit_id);
-                    if (!item)
-                      throw new Error("El plan o kit ya no está disponible.");
-                    restaurarSeleccion({
-                      servicio: item.servicio,
-                      familiaId: s.familia_id,
-                      modalidadEquipo: item.modalidad,
-                      kitId: s.kit_id,
-                      subcategoria:
-                        s.ubicacion_alarma || s.subcategoria || "sin_monitoreo",
-                      extras: Object.fromEntries(
-                        s.extras.map((e) => [
-                          e.item_id,
-                          {
-                            activo: true,
-                            cantidad: e.cantidad,
-                            bajos: e.bajos,
-                            bonificados: e.bonificados,
-                            telefonicos: e.telefonicos,
-                          },
-                        ]),
-                      ),
-                      nivel: s.nivel,
-                      nivelAbono: c.nivel_abono || "alto",
-                      meses: c.meses_congelamiento || 0,
-                    });
-                    invalidar();
-                    agregarConceptos([]);
-                    elegirEfectivo("0");
-                    elegirMedio("debito");
-                    elegirCuotas(1);
-                    if (
-                      !propuestaVencida(ultima) &&
-                      !requiereEvaluacionRemota(catalogo, s.kit_id) &&
-                      ultima.catalogo_version ===
-                        referencias.catalogo.version &&
-                      ultima.condiciones_version ===
-                        referencias.condiciones.version
-                    ) {
-                      validarNivelesSeleccion(
-                        catalogo,
-                        { ...s, nivel_abono: c.nivel_abono },
-                        telefonico,
-                      );
-                      generar(
-                        generarAlternativas({
-                          distribucionManual: true,
-                          catalogo,
-                          familiaId: s.familia_id,
-                          kitId: s.kit_id,
-                          nivel: s.nivel,
-                          subcategoria: s.ubicacion_alarma || s.subcategoria,
-                          telefonico,
-                          extras: s.extras,
-                        }),
-                      );
-                      mostrarConfiguracion(false);
-                      avisarBorrador(
-                        "Propuesta recuperada para preparar una nueva revisión. La propuesta original se conserva.",
-                      );
-                    } else {
-                      mostrarConfiguracion(true);
-                      avisarBorrador(
-                        "Recuperamos la selección del primer plan o kit. Calculá una nueva oferta con las condiciones vigentes. La propuesta original se conserva.",
-                      );
-                    }
-                  } catch (e) {
-                    fallar(e.message);
-                  }
-                }}
+                onClick={mejorarOferta}
               >
                 {propuestaVencida(historial[0])
                   ? "Recalcular cotización vencida"
@@ -1507,6 +1528,13 @@ export function PropuestaComercial({
                       )}
                     </div>
                     <h3 className="h5 mt-4">Elegir forma de pago</h3>
+                    {gestionAgente && hayOferta && pago && (
+                      <ComparacionAgente
+                        anterior={historial[0].detalle}
+                        conceptos={conceptos}
+                        pago={pago}
+                      />
+                    )}
                     <PagoOferta
                       total={totalConceptos(conceptos)}
                       pago={pago}

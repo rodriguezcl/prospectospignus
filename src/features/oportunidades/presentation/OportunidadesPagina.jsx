@@ -1,3 +1,6 @@
+import { useNavigate } from "react-router-dom";
+import { GestionRecuperacion } from "./GestionRecuperacion.jsx";
+import { PanelAgente } from "./PanelAgente.jsx";
 import { Modal } from "../../../shared/ui/Modal.jsx";
 import { FiltroUbicacionComercial } from "../../../shared/ui/UbicacionComercial.jsx";
 import { AccionListado } from "../../../shared/ui/AccionListado.jsx";
@@ -10,7 +13,6 @@ import {
   estados,
   acciones,
   mostrarFecha,
-  puedeCotizar,
 } from "../domain/circuito.js";
 import { FormularioOportunidad } from "./FormularioOportunidad.jsx";
 import { PropuestaComercial } from "./PropuestaComercial.jsx";
@@ -21,16 +23,30 @@ import { AnularCotizacion } from "./AnularCotizacion.jsx";
 import { ContextoRecuperacion } from "./ContextoRecuperacion.jsx";
 import { propuestaVencida } from "../domain/vigencia.js";
 
-function ProximoPaso({caso}) {
- const fecha=["seguimiento","recuperacion"].includes(caso.estado)?caso.proxima_accion_en||caso.turno:caso.turno;
- if(!fecha)return ["ganada","perdida","anulada"].includes(caso.estado)?"—":"Sin próximo paso";
- return <>{mostrarFecha(fecha)}{new Date(fecha)<new Date()&&<span className="d-block text-danger">Vencida</span>}</>;
+function ProximoPaso({ caso }) {
+  const fecha = ["seguimiento", "recuperacion"].includes(caso.estado)
+    ? caso.proxima_accion_en || caso.turno
+    : caso.turno;
+  if (!fecha)
+    return ["ganada", "perdida", "anulada"].includes(caso.estado)
+      ? "—"
+      : "Sin próximo paso";
+  return (
+    <>
+      {mostrarFecha(fecha)}
+      {new Date(fecha) < new Date() && (
+        <span className="d-block text-danger">Vencida</span>
+      )}
+    </>
+  );
 }
 export function OportunidadesPagina({
   gestion,
   perfil,
   soloRecuperacion = false,
 }) {
+  const ir = useNavigate();
+  const agente = perfil.rol === "agente";
   const rutaBandeja = soloRecuperacion ? "/recuperacion" : "/cotizaciones";
   const [parametros, navegar] = useSearchParams();
   const id = parametros.get("id");
@@ -61,7 +77,7 @@ export function OportunidadesPagina({
     fallar("");
     detallar(null);
     Promise.all([
-      negociaciones
+      negociaciones && !agente
         ? gestion.listar({
             pagina,
             estado,
@@ -106,7 +122,13 @@ export function OportunidadesPagina({
       id: detalle?.id || idNuevo.current,
       version: detalle?.version || 0,
       accion,
-      datos,
+      datos:
+        gestionAgente && ["ganar", "perder"].includes(accion)
+          ? {
+              ...datos,
+              resultado_agente: accion === "ganar" ? "acepta" : "rechaza",
+            }
+          : datos,
     };
     const clave = JSON.stringify(entrada);
     if (intento.current?.clave !== clave)
@@ -130,15 +152,19 @@ export function OportunidadesPagina({
                 ? "Visita guardada en Agenda."
                 : accion === "derivar"
                   ? "Negociación enviada a Recuperación comercial."
-                  : "Cambios guardados.",
+                  : accion === "asignar"
+                    ? "Caso distribuido. Revisá el responsable asignado."
+                    : "Cambios guardados.",
       );
-      navegar({
-        id: resultado,
-        ...(negociaciones && !soloRecuperacion
-          ? { vista: "negociaciones" }
-          : {}),
-        ...(accion === "iniciar_cotizacion" ? { cotizar: "si" } : {}),
-      });
+      if (datos.resultado_agente === "mejora") abrirCotizador((n) => n + 1);
+      if (!gestionAgente)
+        navegar({
+          id: resultado,
+          ...(negociaciones && !soloRecuperacion
+            ? { vista: "negociaciones" }
+            : {}),
+          ...(accion === "iniciar_cotizacion" ? { cotizar: "si" } : {}),
+        });
       revisar((n) => n + 1);
     } catch (e) {
       fallar(e.message);
@@ -146,21 +172,7 @@ export function OportunidadesPagina({
       ocupar(false);
     }
   }
-  async function disponibilidad(valor) {
-    ocupar(true);
-    fallar("");
-    try {
-      await gestion.disponibilidad(valor);
-      revisar((n) => n + 1);
-      informar(
-        "Disponibilidad actualizada. Los casos ya asignados conservan su responsable.",
-      );
-    } catch (e) {
-      fallar(e.message);
-    } finally {
-      ocupar(false);
-    }
-  }
+  const gestionAgente = agente && detalle?.estado === "recuperacion";
   const nombre = (id) =>
     equipo.find((p) => p.id === id)?.nombre ||
     (id ? "Participante histórico" : "Pendiente de asignación");
@@ -173,11 +185,14 @@ export function OportunidadesPagina({
       v.ciclo === detalle?.ciclo &&
       v.tipo === "visita",
   );
-  const secundarias = ofrecida
-    ? opciones.filter(
-        (a) => !["ganar", "seguimiento", "derivar", "reprogramar"].includes(a),
-      )
-    : opciones;
+  const secundarias = gestionAgente
+    ? []
+    : ofrecida
+      ? opciones.filter(
+          (a) =>
+            !["ganar", "seguimiento", "derivar", "reprogramar"].includes(a),
+        )
+      : opciones;
   const previas = visitas.filter(
     (v) =>
       !v.oportunidad_id &&
@@ -219,7 +234,7 @@ export function OportunidadesPagina({
           </p>
         </div>
         <div className="acciones-cabecera">
-          {!id && !nueva && (
+          {!soloRecuperacion && !id && !nueva && (
             <>
               <Link
                 to={
@@ -248,26 +263,18 @@ export function OportunidadesPagina({
           </button>
         </div>
       </header>
-      <details className="detalle-secundario mb-3">
-        <summary>Cómo funciona esta bandeja</summary>
-        <p>
-          Usá una cotización por necesidad. Si el cliente pide cambios, elegí
-          Seguir negociando en la propuesta existente. Cuando la acepte, elegí
-          Registrar venta. La instalación se informa por separado.
-        </p>
-      </details>
-      {perfil.rol === "agente" && (
-        <label className="alert alert-light d-block">
-          <input
-            type="checkbox"
-            disabled={ocupado || cargando}
-            checked={
-              equipo.find((p) => p.id === perfil.id)?.disponible || false
-            }
-            onChange={(e) => disponibilidad(e.target.checked)}
-          />{" "}
-          Disponible para recibir recuperaciones
-        </label>
+      {!soloRecuperacion && (
+        <details className="detalle-secundario mb-3">
+          <summary>Cómo funciona esta bandeja</summary>
+          <p>
+            Usá una cotización por necesidad. Si el cliente pide cambios, elegí
+            Seguir negociando en la propuesta existente. Cuando la acepte, elegí
+            Registrar venta. La instalación se informa por separado.
+          </p>
+        </details>
+      )}
+      {agente && (
+        <PanelAgente gestion={gestion} perfil={perfil} revision={revision} />
       )}
       {!soloRecuperacion && (
         <nav className="vistas-listado" aria-label="Vistas de cotizaciones">
@@ -295,7 +302,7 @@ export function OportunidadesPagina({
           {mensaje}
         </p>
       )}
-      {cargando && <p role="status">Cargando cotizaciones…</p>}
+      {cargando && !agente && <p role="status">Cargando cotizaciones…</p>}
       {nueva && (
         <Modal
           titulo="Nueva cotización"
@@ -340,15 +347,24 @@ export function OportunidadesPagina({
       {id && !nueva && (
         <Modal
           titulo={detalle?.prospectos?.nombre || "Negociación y cotización"}
-          cerrar={() =>
-            navegar(
-              soloRecuperacion
-                ? {}
-                : negociaciones
-                  ? { vista: "negociaciones" }
-                  : {},
-            )
-          }
+          cerrar={() => {
+            informar("");
+            fallar("");
+            const q = new URLSearchParams(parametros);
+            q.delete("id");
+            if (parametros.get("desde") === "agenda") {
+              q.delete("desde");
+              if (!agente) q.set("llamadas", "1");
+              ir("/agenda?" + q);
+            } else
+              navegar(
+                agente
+                  ? q
+                  : negociaciones && !soloRecuperacion
+                    ? { vista: "negociaciones" }
+                    : {},
+              );
+          }}
           ocupado={ocupado}
           error={error}
         >
@@ -364,7 +380,9 @@ export function OportunidadesPagina({
               <div className="card-body">
                 <h2 className="h4">
                   {detalle.estado === "cotizacion"
-                    ? ofrecida ? "Propuesta presentada" : "Cotización en preparación"
+                    ? ofrecida
+                      ? "Propuesta presentada"
+                      : "Cotización en preparación"
                     : estados[detalle.estado]}
                 </h2>
                 <p>
@@ -426,14 +444,21 @@ export function OportunidadesPagina({
                   </Modal>
                 )}
                 <ContextoRecuperacion oportunidad={detalle} />
-                {soloRecuperacion && puedeCotizar(detalle, perfil) && (
-                  <Link
-                    className="btn btn-primary mb-3"
-                    onClick={() => abrirCotizador((n) => n + 1)}
-                    to={`${rutaBandeja}?id=${detalle.id}&cotizar=si`}
-                  >
-                    Preparar propuesta
-                  </Link>
+                {gestionAgente && (
+                  <GestionRecuperacion
+                    caso={detalle}
+                    perfil={perfil}
+                    guardar={guardar}
+                    ocupado={ocupado}
+                    error={error}
+                    cerrarError={() => fallar("")}
+                    vigente={detalle.propuestas.some(
+                      (x) => x.ciclo === detalle.ciclo && !propuestaVencida(x),
+                    )}
+                    mejorar={() => abrirCotizador((n) => n + 1)}
+                    cerrarVenta={() => abrirAccion("ganar")}
+                    perder={() => abrirAccion("perder")}
+                  />
                 )}
                 {detalle.estado === "anulada" && (
                   <p className="alert alert-warning">
@@ -460,12 +485,14 @@ export function OportunidadesPagina({
                     historial conserva el resultado original del mes.
                   </p>
                 )}
-                <AtencionProspecto
-                  atencion={detalle.atencion}
-                  perfil={perfil}
-                  gestion={gestion}
-                  actualizada={() => revisar((n) => n + 1)}
-                />
+                {!gestionAgente && (
+                  <AtencionProspecto
+                    atencion={detalle.atencion}
+                    perfil={perfil}
+                    gestion={gestion}
+                    actualizada={() => revisar((n) => n + 1)}
+                  />
+                )}
                 <PropuestaComercial
                   key={`propuesta-${detalle.id}-${detalle.version}`}
                   gestion={gestion}
@@ -481,41 +508,43 @@ export function OportunidadesPagina({
                       : undefined
                   }
                   registrarVenta={
-                    opciones.includes("ganar")
+                    !gestionAgente && opciones.includes("ganar")
                       ? () => abrirAccion("ganar")
                       : undefined
                   }
                   accionesSeguimiento={
-                    <>
-                      {opciones.includes("reprogramar") &&
-                        (vinculada ? (
-                          <Link
-                            className="btn btn-outline-primary"
-                            to={`/agenda?id=${vinculada.id}`}
-                          >
-                            Ver visita
-                          </Link>
-                        ) : (
+                    !gestionAgente && (
+                      <>
+                        {opciones.includes("reprogramar") &&
+                          (vinculada ? (
+                            <Link
+                              className="btn btn-outline-primary"
+                              to={`/agenda?id=${vinculada.id}`}
+                            >
+                              Ver visita
+                            </Link>
+                          ) : (
+                            <button
+                              type="button"
+                              className="btn btn-outline-primary"
+                              onClick={() => abrirAccion("reprogramar")}
+                            >
+                              {previas.length
+                                ? "Vincular o agendar visita"
+                                : "Agendar visita"}
+                            </button>
+                          ))}
+                        {opciones.includes("seguimiento") && (
                           <button
                             type="button"
                             className="btn btn-outline-primary"
-                            onClick={() => abrirAccion("reprogramar")}
+                            onClick={() => abrirAccion("seguimiento")}
                           >
-                            {previas.length
-                              ? "Vincular o agendar visita"
-                              : "Agendar visita"}
+                            Agendar seguimiento
                           </button>
-                        ))}
-                      {opciones.includes("seguimiento") && (
-                        <button
-                          type="button"
-                          className="btn btn-outline-primary"
-                          onClick={() => abrirAccion("seguimiento")}
-                        >
-                          Agendar seguimiento
-                        </button>
-                      )}
-                    </>
+                        )}
+                      </>
+                    )
                   }
                   actualizada={() => {
                     abrirCotizador(0);
@@ -640,7 +669,12 @@ export function OportunidadesPagina({
                     )}
                   {detalle.eventos.map((e) => (
                     <article className="border-bottom py-3" key={e.id}>
-                      <strong>{acciones[e.tipo] || e.tipo}</strong>
+                      <strong>
+                        {e.tipo === "seguimiento" &&
+                        e.anterior?.estado === "recuperacion"
+                          ? "Gestión de recuperación"
+                          : acciones[e.tipo] || e.tipo}
+                      </strong>
                       <p>
                         {mostrarFecha(e.ocurrido_en)} · {nombre(e.actor_id)} ·
                         versión {e.nuevo.version}
@@ -670,7 +704,7 @@ export function OportunidadesPagina({
           revision={revision}
         />
       )}
-      {negociaciones && (
+      {negociaciones && !agente && (
         <div className="card">
           <div className="card-body">
             <FiltroUbicacionComercial
@@ -718,7 +752,19 @@ export function OportunidadesPagina({
                 </select>
               </label>
             </FiltrosCotizaciones>
-            {soloRecuperacion&&perfil.rol==="administrador"&&<p>Agentes disponibles · {equipo.filter(p=>p.rol==="agente"&&p.disponible).map(p=>p.nombre).join(", ")||"Ninguno"} · <Link to="/supervision?vista=sinAgente">Revisar pendientes de asignación</Link></p>}
+            {soloRecuperacion && perfil.rol === "administrador" && (
+              <p>
+                Agentes disponibles ·{" "}
+                {equipo
+                  .filter((p) => p.rol === "agente" && p.disponible)
+                  .map((p) => p.nombre)
+                  .join(", ") || "Ninguno"}{" "}
+                ·{" "}
+                <Link to="/supervision?vista=sinAgente">
+                  Revisar pendientes de asignación
+                </Link>
+              </p>
+            )}
             {perfil.rol === "agente" && soloRecuperacion && (
               <p className="small text-muted">
                 Recuperación es una bandeja común. Solo podés gestionar tus
@@ -747,9 +793,27 @@ export function OportunidadesPagina({
                         <small className="d-block">{o.necesidad}</small>
                       </td>
                       <td data-label="Etapa">
-                        {o.estado==="cotizacion"?(o.ultima_oferta?"Presentada":"En preparación"):estados[o.estado]}
-                        {o.ultima_oferta&& !["ganada","perdida","anulada"].includes(o.estado)&&<small className="d-block">Oferta del {mostrarFecha(o.ultima_oferta)}{propuestaVencida({creado_en:o.ultima_oferta})&&" · Vencida"}</small>}
-                        {o.estado==="recuperacion"&&<small className="d-block">Desde {mostrarFecha(o.derivada_en||o.creado_en)}</small>}
+                        {o.estado === "cotizacion"
+                          ? o.ultima_oferta
+                            ? "Presentada"
+                            : "En preparación"
+                          : estados[o.estado]}
+                        {o.ultima_oferta &&
+                          !["ganada", "perdida", "anulada"].includes(
+                            o.estado,
+                          ) && (
+                            <small className="d-block">
+                              Oferta del {mostrarFecha(o.ultima_oferta)}
+                              {propuestaVencida({
+                                creado_en: o.ultima_oferta,
+                              }) && " · Vencida"}
+                            </small>
+                          )}
+                        {o.estado === "recuperacion" && (
+                          <small className="d-block">
+                            Desde {mostrarFecha(o.derivada_en || o.creado_en)}
+                          </small>
+                        )}
                       </td>
                       <td data-label="Responsable">
                         {o.preparacion_compartida
@@ -757,7 +821,7 @@ export function OportunidadesPagina({
                           : nombre(o.responsable_id)}
                       </td>
                       <td data-label="Próxima acción · Córdoba">
-                        <ProximoPaso caso={o}/>
+                        <ProximoPaso caso={o} />
                       </td>
                       <td data-label="Detalle">
                         <AccionListado

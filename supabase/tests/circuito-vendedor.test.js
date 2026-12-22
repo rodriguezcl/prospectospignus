@@ -259,6 +259,109 @@ test("circuito de venta tras visita previa", async (t) => {
   await db.exec("rollback");
   await ofrecer(solicitud);
   await db.exec("begin");
+  await como(agente);
+  assert.deepEqual(
+    (
+      await ver("select situaciones from public.mis_cargas_054 where id=$1", [
+        deAgente,
+      ])
+    ).situaciones,
+    ["pendiente"],
+  );
+  const mes = (
+    await ver(
+      "select to_char(now() at time zone 'America/Argentina/Cordoba','YYYY-MM-01') mes",
+    )
+  ).mes;
+  const cartera = async () =>
+    (await ver("select public.cartera_agente_054($1) d", [mes])).d;
+  const rendimiento = async () =>
+    (await ver("select public.metricas_agente_054($1) d", [mes])).d;
+  const alertas = async () => (await ver("select public.alertas_054() d")).d;
+  const plazo = new Date(Date.now() + 900000).toISOString();
+  const gestionar = (version, accion, datos, id = randomUUID()) =>
+    ver("select public.gestionar_oportunidad($1,$2,$3,$4,$5)", [
+      caso,
+      version,
+      id,
+      accion,
+      datos,
+    ]);
+  await como(a);
+  await gestionar(2, "derivar", {
+    propuesta_id: propuesta,
+    plazo,
+    condiciones: "Kit completo",
+    resumen: "Revisar oferta",
+    objecion: "Precio inicial",
+  });
+  await como(agente);
+  assert.equal((await cartera()).casos[0].persona, null);
+  await ver("select public.disponibilidad_agente(true)");
+  await gestionar(3, "asignar", { resumen: "Distribución equilibrada" });
+  assert.equal((await cartera()).casos[0].persona, agente);
+  assert.equal(
+    (
+      await ver(
+        "select destino from public.notificaciones where oportunidad_id=$1 and destinatario_id=$2 order by id desc limit 1",
+        [caso, agente],
+      )
+    ).destino,
+    "/recuperacion?id=" + caso,
+  );
+  const aviso = (await alertas()).find((x) => x.id.startsWith("llamada-"));
+  assert.ok(aviso);
+  await ver("select public.leer_alerta_054($1)", [aviso.id]);
+  assert.ok(!(await alertas()).some((x) => x.id === aviso.id));
+  const intento = randomUUID();
+  const seguimiento = {
+    plazo,
+    resumen: "No respondió",
+    resultado_agente: "sin_respuesta",
+  };
+  await gestionar(4, "seguimiento", seguimiento, intento);
+  await gestionar(4, "seguimiento", seguimiento, intento);
+  await gestionar(5, "seguimiento", {
+    plazo,
+    resumen: "Cambio de horario",
+    resultado_agente: "reprogramada",
+  });
+  assert.equal((await cartera()).llamadas.length, 1);
+  assert.equal((await rendimiento())[0].contactados, 0);
+  await gestionar(6, "seguimiento", {
+    plazo,
+    resumen: "Número incorrecto",
+    resultado_agente: "incorrecto",
+  });
+  await como(admin);
+  assert.ok((await alertas()).some((x) => x.id.startsWith("numero-")));
+  assert.equal((await cartera()).llamadas.length, 2);
+  await como(agente);
+  await gestionar(7, "ganar", {
+    resultado_agente: "acepta",
+    canal: "llamada",
+    confirmado_en: final.fin_real,
+    aceptacion_confirmada: "si",
+    resumen: "Acepta la oferta",
+    condiciones: "Kit de cámaras",
+    propuesta_id: propuesta,
+  });
+  const [metricas] = await rendimiento();
+  assert.equal(metricas.ventas, 1);
+  assert.equal(metricas.porcentaje, 100);
+  assert.equal(Number(metricas.inicial), 90);
+  assert.equal(metricas.intentos, 1);
+  assert.equal(metricas.contactados, 1);
+  assert.equal(metricas.recibidas, 1);
+  assert.equal((await cartera()).casos[0].estado, "ganada");
+  assert.equal((await alertas()).length, 0);
+  await como(a);
+  assert.equal((await ventas()).length, 0);
+  await db.exec("rollback");
+  await como(a);
+  await assert.rejects(cartera, /COMERCIAL_ACCESO/);
+  await assert.rejects(rendimiento, /COMERCIAL_ACCESO/);
+  await db.exec("begin");
   await como(admin);
   const traspaso = await ver("select public.traspaso_053($1,$2) r", [
     registro,

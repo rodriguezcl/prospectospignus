@@ -6,6 +6,8 @@ import { tareasPara } from "../navegacion/menu.js";
 import { RegistrosInicialesPagina } from "../../features/registros-iniciales/index.js";
 import {
   OportunidadesPagina,
+  PanelAgente,
+  ResultadosAgente,
   ContinuarRegistro,
   AtencionProspecto,
 } from "../../features/oportunidades/index.js";
@@ -42,6 +44,16 @@ import {
 import { AccesoProtegido } from "./AccesoProtegido.jsx";
 import { RecuperacionComercial } from "./RecuperacionComercial.jsx";
 
+function CotizacionesAgente() {
+  const id = new URLSearchParams(useLocation().search).get("id");
+  return (
+    <Navigate
+      replace
+      to={id ? "/recuperacion?id=" + encodeURIComponent(id) : "/recuperacion"}
+    />
+  );
+}
+
 function OportunidadesAnteriores() {
   const { search } = useLocation();
   return <Navigate replace to={{ pathname: "/cotizaciones", search }} />;
@@ -61,8 +73,14 @@ function ProspectosActuales({ children }) {
   return children;
 }
 
+const resultadosAgentes = (mes, persona) => (
+  <ResultadosAgente gestion={oportunidades} mes={mes} persona={persona} />
+);
+
 export function RutasAplicacion() {
   const { perfil } = useSesion();
+  const llamadas =
+    new URLSearchParams(useLocation().search).get("llamadas") === "1";
   return (
     <Routes>
       <Route path="login" element={<LoginPagina />} />
@@ -72,40 +90,61 @@ export function RutasAplicacion() {
           <Route
             path="agenda"
             element={
-              <AgendaPagina key={perfil?.id} gestion={agenda} perfil={perfil} />
+              perfil?.rol === "agente" ||
+              (perfil?.rol === "administrador" && llamadas) ? (
+                <PanelAgente
+                  modo="agenda"
+                  gestion={oportunidades}
+                  perfil={perfil}
+                />
+              ) : (
+                <AgendaPagina
+                  key={perfil?.id}
+                  gestion={agenda}
+                  perfil={perfil}
+                />
+              )
             }
           />
           <Route
             path="inicio"
             element={
-              <InicioPagina
-                key={perfil?.id}
-                accesos={perfil ? tareasPara(perfil.rol) : []}
-                gestion={resumenInicio}
-                perfil={perfil}
-                renderPendientes={({ responsable, revision, mes }) =>
-                  perfil.rol !== "agente" && (
-                    <SupervisionPagina
-                      compacto
+              perfil?.rol === "agente" ? (
+                <PanelAgente
+                  modo="inicio"
+                  gestion={oportunidades}
+                  perfil={perfil}
+                />
+              ) : (
+                <InicioPagina
+                  key={perfil?.id}
+                  accesos={perfil ? tareasPara(perfil.rol) : []}
+                  gestion={resumenInicio}
+                  perfil={perfil}
+                  renderPendientes={({ responsable, revision, mes }) =>
+                    perfil.rol !== "agente" && (
+                      <SupervisionPagina
+                        compacto
+                        perfil={perfil}
+                        gestion={supervision}
+                        persona={responsable}
+                        mes={mes}
+                        revision={revision}
+                      />
+                    )
+                  }
+                  renderRendimiento={({ mes, responsable, revision }) => (
+                    <PanelRendimiento
+                      key={`${perfil.id}-${mes}-${responsable}-${revision}`}
+                      gestion={informes}
                       perfil={perfil}
-                      gestion={supervision}
-                      persona={responsable}
                       mes={mes}
-                      revision={revision}
+                      responsable={responsable}
+                      compacto
                     />
-                  )
-                }
-                renderRendimiento={({ mes, responsable, revision }) => (
-                  <PanelRendimiento
-                    key={`${perfil.id}-${mes}-${responsable}-${revision}`}
-                    gestion={informes}
-                    perfil={perfil}
-                    mes={mes}
-                    responsable={responsable}
-                    compacto
-                  />
-                )}
-              />
+                  )}
+                />
+              )
             }
           />
           <Route
@@ -132,11 +171,15 @@ export function RutasAplicacion() {
           <Route
             path="cotizaciones"
             element={
-              <OportunidadesPagina
-                key={`prospectos-${perfil?.id}`}
-                gestion={oportunidades}
-                perfil={perfil}
-              />
+              perfil?.rol === "agente" ? (
+                <CotizacionesAgente />
+              ) : (
+                <OportunidadesPagina
+                  key={`prospectos-${perfil?.id}`}
+                  gestion={oportunidades}
+                  perfil={perfil}
+                />
+              )
             }
           />
           <Route
@@ -182,6 +225,7 @@ export function RutasAplicacion() {
                   key={perfil?.id}
                   perfil={perfil}
                   gestion={supervision}
+                  renderAgentes={resultadosAgentes}
                   renderAtencion={(fila, actualizada) => (
                     <AtencionProspecto
                       atencion={fila.atencion}
@@ -200,6 +244,7 @@ export function RutasAplicacion() {
                 <InformesPagina
                   key={perfil?.id}
                   gestion={informes}
+                  renderAgentes={resultadosAgentes}
                   perfil={perfil}
                 />
               }

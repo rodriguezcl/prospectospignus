@@ -1,5 +1,22 @@
 # Agentes, visitas y recuperación comercial
 
+## Circuito vigente con la migración 054
+
+Aplicar `202612210054_circuito_agente.sql` después de 053 y antes de publicar esta interfaz. Las secciones posteriores documentan la implementación original.
+
+1. En Inicio, activá la disponibilidad para recibir casos nuevos. Al pausarla conservás los actuales. Si hay casos sin asignar, abrí esa bandeja y confirmá **Distribuir caso**. Se mantiene el reparto por carga entre agentes disponibles.
+2. En Prospectos, el alta genera avisos a los vendedores activos. El selector **Seguimiento de mis cargas** consulta tus captaciones por asignación, visitas, negociación o venta. Un contacto con varias necesidades puede coincidir con más de un filtro. Solo se muestra el avance agregado, sin habilitar acceso a las negociaciones privadas del vendedor.
+3. En Recuperación comercial se priorizan las llamadas atrasadas. **Para hoy** muestra las que restan del día en Córdoba. La cola sin asignar queda separada. Los accesos antiguos de Cotizaciones conservan el identificador de la ficha.
+4. En **Registrar contacto**, elegí el resultado. Sin respuesta, nueva llamada, evaluación, mejora o número incorrecto conservan el caso y programan la próxima acción. Un número incorrecto genera una alerta interna para administración. Reprogramar sin llamar conserva el historial y no suma una llamada realizada. Abrir el teléfono o WhatsApp no registra una comunicación por sí solo.
+5. Al revisar el presupuesto, confirmá los equipos, niveles habilitados y pago actual. Si hay varios conceptos se recupera el primero y se avisa para revisar la composición. La comparación interna muestra el cambio en el inicial neto y la mensualidad. El cliente recibe el PDF habitual. Para aceptar se mantiene la confirmación de venta y para cerrar sin venta se exige rechazo explícito.
+6. En Agenda de llamadas consultá pendientes y resultados registrados. Administración puede revisar el equipo o elegir un agente desde Agenda o Supervisión. Se utiliza la fecha de la negociación sin duplicarla en la agenda de visitas.
+
+### Alertas e indicadores
+
+La campana recibe asignaciones y reasignaciones. Los avisos de proximidad, vencimiento, falta de gestión e incidencias se calculan al consultar. Los plazos iniciales son 30 minutos antes de llamar, 24 horas sin gestión y el plazo de vencimiento de ofertas configurado en Supervisión. Se mantiene el registro de lecturas por persona. No se envían mensajes externos.
+
+El porcentaje recuperado divide las ventas recuperadas por las recuperaciones finalizadas en el mes. Los importes se consultan en la misma proyección que Ventas, sin sumar nuevamente la visita. La actividad se cuenta por fecha del evento. El tiempo al primer contacto efectivo parte de cada asignación del mes y termina en la primera respuesta registrada durante esa asignación. Las llamadas sin respuesta y los números incorrectos no acreditan contacto efectivo. No se infieren llamadas históricas desde texto libre.
+
 ## Activación y despliegue
 
 Orden de despliegue (requiere autorización expresa; el código local por sí solo no activa el circuito remoto):

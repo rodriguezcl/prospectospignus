@@ -112,6 +112,7 @@ export function ContinuarRegistro({ registro, gestion, perfil, presentar }) {
 export function AccionesNegociaciones({ registro, contexto, perfil }) {
   const selector = useRef(null);
   const accesibles = contexto.casos.filter((c) => c.accesible !== false);
+  if (perfil.rol === "agente" && !accesibles.length) return <small>Sin negociaciones para consultar</small>;
   if (!accesibles.length && !puedeAtender(contexto.atencion, perfil))
     return (
       <small>
@@ -155,7 +156,7 @@ export function AccionesNegociaciones({ registro, contexto, perfil }) {
           </dialog>
         </>
       )}
-      {!registro.lote_demostracion &&
+      {perfil.rol !== "agente" && !registro.lote_demostracion &&
         puedeAtender(contexto.atencion, perfil) && (
           <AccionListado
             texto="Nueva cotización"

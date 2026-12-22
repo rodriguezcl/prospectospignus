@@ -1031,7 +1031,7 @@ function AgendaAutorizada({ gestion, perfil }) {
             Registrar actividad
           </button>
         ) : (
-          <Link className="btn btn-primary" to="/prospectos?agendar=1">Agendar visita técnica</Link>
+          <div className="acciones-cabecera"><Link className="btn btn-primary" to="/prospectos?agendar=1">Agendar visita técnica</Link><Link className="btn btn-outline-primary" to="/agenda?llamadas=1">Llamadas de agentes</Link></div>
         )}
       </header>
       {esVendedor && (
