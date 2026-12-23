@@ -1,3 +1,4 @@
+import { PanelContextual } from "../../../shared/ui/PanelContextual.jsx";
 import { Modal } from "../../../shared/ui/Modal.jsx";
 import { ordenarAlfabeticamente } from "../../../shared/ui/ordenAlfabetico.js";
 import { useEffect, useState } from "react";
@@ -200,6 +201,7 @@ export function TableroInicio({
     paginar(0);
   };
   const t = datos?.tablero;
+  const [captacion, verCaptacion] = useState(false);
   return (
     <div className="tablero-inicio">
       <header className="tablero-cabecera">
@@ -207,23 +209,22 @@ export function TableroInicio({
           <h1>Inicio</h1>
           <p>{admin ? "Resumen del equipo" : "Mi resumen comercial"}</p>
         </div>
+        <nav className="inicio-atajos" aria-label="Acciones frecuentes">
+          {accesos?.length > 1 && <PanelContextual acciones texto="Accesos rápidos" titulo="Acciones frecuentes">
+            {accesos.slice(1).map(({ruta,titulo})=><Link key={ruta} to={ruta}>{titulo}</Link>)}
+          </PanelContextual>}
+          {accesos?.[0] && <Link className="btn btn-primary" to={accesos[0].ruta}>{accesos[0].titulo}</Link>}
+        </nav>
+      </header>
+      <div className="barra-resumen">
+        <div className="vistas-listado" role="group" aria-label="Contenido de Inicio">
+          <button aria-pressed={!captacion} onClick={()=>verCaptacion(false)}>Resumen</button>
+          <button aria-pressed={captacion} onClick={()=>verCaptacion(true)}>Captación</button>
+        </div>
         <div className="tablero-filtros">
-          <label>
-            Mes
-            <input
-              type="month"
-              className="form-control"
-              value={mes}
-              min="2000-01"
-              max="2099-12"
-              onChange={(e) => {
-                if (e.target.value) cambiarMes(e.target.value);
-              }}
-            />
-          </label>
           {admin && (
             <label>
-              Responsable
+              <span className="visually-hidden">Responsable</span>
               <select
                 className="form-select"
                 value={responsable}
@@ -252,21 +253,26 @@ export function TableroInicio({
             Actualizar
           </button>
         </div>
-      </header>
-      {accesos && (
-        <nav aria-label="Acciones frecuentes" className="accesos-inicio">
-          {accesos.map(({ ruta, titulo, icono }) => (
-            <Link key={ruta} to={ruta}>
-              <i className={"bi " + icono} aria-hidden="true" />
-              {titulo}
-            </Link>
-          ))}
-        </nav>
-      )}
-      {renderPendientes?.({ responsable, revision, mes })}
-      {renderRendimiento?.({ mes, responsable, revision })}
-      <details className="tablero-ayuda">
-        <summary>Criterios de captación y pendientes</summary>
+      </div>
+      {!captacion && renderPendientes?.({responsable, revision, mes})}
+      <div className="titulo-periodo">
+        <h2>{captacion ? "Negociaciones iniciadas" : "Resultados del mes"}</h2>
+          <label>
+            <span className="visually-hidden">Mes</span>
+            <input
+              type="month"
+              className="form-control"
+              value={mes}
+              min="2000-01"
+              max="2099-12"
+              onChange={(e) => {
+                if (e.target.value) cambiarMes(e.target.value);
+              }}
+            />
+          </label>
+      </div>
+      {!captacion && renderRendimiento?.({mes, responsable, revision})}
+      {captacion && <PanelContextual texto="Cómo se calcula" titulo="Criterios de captación y pendientes">
         <p>
           Las negociaciones del período son negociaciones iniciadas en el mes,
           no contactos sin cotización. Ganadas y conversión corresponden a ese
@@ -287,7 +293,7 @@ export function TableroInicio({
           atribuyen al responsable al cierre. Ganada indica aceptación
           comercial, no instalación ni cobro.
         </p>
-      </details>
+      </PanelContextual>}
       {error ? (
         <p className="alert alert-danger" role="alert">
           {error}
@@ -296,13 +302,7 @@ export function TableroInicio({
         <p role="status">Cargando resumen…</p>
       ) : (
         <>
-          <details
-            className="detalle-secundario"
-            open={renderRendimiento ? undefined : true}
-          >
-            <summary>
-              Captación y resultados de las negociaciones iniciadas en el mes
-            </summary>
+          {captacion && <section className="mt-3">
             <div className="tablero-indicadores">
               {[
                 [
@@ -380,8 +380,8 @@ export function TableroInicio({
               administrador={admin}
               seleccionar={seleccionar}
             />
-          </details>
-          {!admin && (
+          </section>}
+          {!captacion && !admin && (
             <section className="card card-body">
               <h2 className="h5">
                 Para atender ahora <small>· cartera actual</small>

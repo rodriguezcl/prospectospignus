@@ -73,10 +73,7 @@ export function BandejaCotizaciones({ gestion, perfil, revision }) {
         busqueda={busqueda}
         buscar={buscar}
         paginar={paginar}
-        limpiar={() => {
-          filtrarUbicacion("");
-          filtrarAtencion("");
-        }}
+        limpiar={() => filtrarAtencion("")}
       >
         <label>
           Atención
@@ -125,6 +122,7 @@ export function BandejaCotizaciones({ gestion, perfil, revision }) {
                       </td>
                       <td data-label="Atención">
                         <AtencionProspecto
+                          compacta
                           nombreProspecto={r.nombre}
                           atencion={r.atencion}
                           perfil={perfil}
@@ -159,6 +157,8 @@ export function BandejaCotizaciones({ gestion, perfil, revision }) {
                           registro={r}
                           contexto={r}
                           perfil={perfil}
+                          gestion={gestion}
+                          actualizada={() => actualizar((n) => n + 1)}
                         />
                       </td>
                     </tr>
@@ -172,25 +172,31 @@ export function BandejaCotizaciones({ gestion, perfil, revision }) {
                 filtros.
               </p>
             )}
-            <div className="d-flex flex-wrap gap-3 align-items-center">
-              <button
-                className="btn btn-outline-secondary"
-                disabled={!pagina}
-                onClick={() => paginar(pagina - 1)}
-              >
-                Anterior
-              </button>
-              <span>
-                {lista.total} prospectos · página {pagina + 1}
-              </span>
-              <button
-                className="btn btn-outline-secondary"
-                disabled={(pagina + 1) * 20 >= lista.total}
-                onClick={() => paginar(pagina + 1)}
-              >
-                Siguiente
-              </button>
-            </div>
+            {lista.total > 20 || pagina > 0 ? (
+              <div className="d-flex flex-wrap gap-3 align-items-center">
+                <button
+                  className="btn btn-outline-secondary"
+                  disabled={!pagina}
+                  onClick={() => paginar(pagina - 1)}
+                >
+                  Anterior
+                </button>
+                <span>
+                  {lista.total} prospectos · página {pagina + 1}
+                </span>
+                <button
+                  className="btn btn-outline-secondary"
+                  disabled={(pagina + 1) * 20 >= lista.total}
+                  onClick={() => paginar(pagina + 1)}
+                >
+                  Siguiente
+                </button>
+              </div>
+            ) : (
+              <small>
+                {lista.total} {lista.total === 1 ? "prospecto" : "prospectos"}
+              </small>
+            )}
           </>
         )
       )}

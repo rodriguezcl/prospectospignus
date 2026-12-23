@@ -1,3 +1,4 @@
+import { PanelContextual } from "../../../shared/ui/PanelContextual.jsx";
 import { Modal } from "../../../shared/ui/Modal.jsx";
 import { FiltrosListado } from "../../../shared/ui/FiltrosListado.jsx";
 import { AccionListado } from "../../../shared/ui/AccionListado.jsx";
@@ -204,15 +205,55 @@ export function RegistrosInicialesPagina({
     cambiarAviso("");
     if (contacto) cambiarParametros({});
   }
+  function celdas(r, { atencion, acciones, visita } = {}) {
+    const tecnica = administrador && !r.lote_demostracion && (
+                              <AccionListado
+                                texto={agendar ? "Agendar" : "Agendar visita técnica"}
+                                className={agendar ? "btn-primary" : "btn-outline-primary"}
+                                etiqueta={`Agendar visita técnica para ${r.nombre}`}
+                                aria-haspopup="dialog"
+                                disabled={guardando}
+                                onClick={() => {
+                                  cambiarAviso("");
+                                  elegirParaVisita(r);
+                                }}
+                              />
+    );
+    const extras = <>
+      {tecnica}
+      {visita}
+                            <AccionListado
+                              texto="Editar prospecto"
+                              etiqueta={`Editar ${r.nombre}`}
+                              onClick={() => {
+                                cambiarAviso("");
+                                cambiarParametros({ ...retorno, registro: r.id });
+                              }}
+                            />
+                            {administrador && !r.lote_demostracion && (
+                              <AccionListado
+                                texto="Eliminar prospecto"
+                                className="btn-outline-danger"
+                                disabled={guardando}
+                                etiqueta={`Eliminar ${r.nombre}`}
+                                onClick={() => solicitarBaja(r)}
+                              />
+                            )}
+    </>;
+    return <>
+      <td data-label="Atención">{atencion || "—"}</td>
+      <td data-label="Acciones" className="acciones-prospecto">
+        {agendar ? tecnica : acciones ? acciones(extras) : <PanelContextual acciones titulo={r.nombre}>{extras}</PanelContextual>}
+      </td>
+    </>;
+  }
   return (
     <>
       <div className="cabecera-tarea">
         <EncabezadoPagina
           titulo={agendar ? "Agendar visita técnica" : "Prospectos"}
-          descripcion={agendar ? "Buscá el prospecto y elegí Agendar para indicar el horario y el responsable."
-            : administrador ? "Asigná un vendedor para el contacto o agendá una visita técnica con su propio responsable."
-            : vendedor ? "Los prospectos que cargás quedan a tu cargo. En los disponibles, elegí Tomar antes de contactar."
-            : "Buscá un contacto para editar sus datos o consultar sus negociaciones."}
+            descripcion={agendar ? "Elegí un prospecto para indicar el horario y el responsable."
+              : vendedor ? "Tomá un prospecto disponible antes de contactarlo." : undefined}
         />
         <div className="acciones-cabecera">
           {agendar && <Link className="btn btn-outline-secondary" to="/agenda">Volver a Agenda</Link>}
@@ -571,7 +612,26 @@ export function RegistrosInicialesPagina({
                 }))
               }
             />
-            {perfil.rol === "agente" && <label className="mb-3">Seguimiento de mis cargas
+            <FiltrosListado limpiar={()=>cambiarFiltros(f=>({...f, pagina:0, origen:"",autor:"",atendido:"",situacion:""}))}
+              activos={[filtros.origen, filtros.autor, filtros.atendido, filtros.situacion].filter(Boolean).length}
+              busqueda={
+              <div>
+                <label htmlFor="buscar-registros" className="visually-hidden">
+                  Buscar por nombre
+                </label>
+                <input
+                  id="buscar-registros"
+                  placeholder="Buscar por nombre"
+                  name="busqueda"
+                  className="form-control"
+                  maxLength={150}
+                  type="search"
+                  value={texto}
+                  onChange={(e) => escribir(e.target.value)}
+                />
+              </div>
+            }>
+            {perfil.rol === "agente" && <label>Seguimiento de mis cargas
               <select className="form-select" value={filtros.situacion}
                 onChange={e=>cambiarFiltros({...filtros, pagina:0, autor:"", situacion:e.target.value})}>
                 <option value="">Todos los prospectos</option>
@@ -582,22 +642,6 @@ export function RegistrosInicialesPagina({
                 <option value="venta">Vendidos</option>
               </select>
             </label>}
-            <FiltrosListado activos={[filtros.origen, filtros.autor, filtros.atendido].filter(Boolean).length} busqueda={
-              <div>
-                <label htmlFor="buscar-registros" className="form-label">
-                  Buscar por nombre
-                </label>
-                <input
-                  id="buscar-registros"
-                  name="busqueda"
-                  className="form-control"
-                  maxLength={150}
-                  type="search"
-                  value={texto}
-                  onChange={(e) => escribir(e.target.value)}
-                />
-              </div>
-            }>
               <div>
                 <label htmlFor="filtrar-origen" className="form-label">
                   Origen
@@ -641,10 +685,6 @@ export function RegistrosInicialesPagina({
                  <option value="">Todos</option><option value="libres">Sin vendedor</option>
                  {catalogos.perfiles.map(p=><option value={p.id} key={p.id}>{p.nombre}</option>)}
                 </select></label>}
-              <button className="btn btn-outline-secondary" onClick={limpiar}
-                disabled={!texto && !filtros.situacion && !filtros.origen && !filtros.autor && !filtros.atendido && !filtros.ubicacion_comercial}>
-                Limpiar filtros
-              </button>
             </FiltrosListado>
             </>}
             {!cargando && <p role="status">{lista.total} {lista.total === 1 ? "prospecto" : "prospectos"}</p>}
@@ -661,10 +701,7 @@ export function RegistrosInicialesPagina({
                       <th scope="col">Prospecto</th>
                       <th scope="col">Ubicación</th>
                       <th scope="col">Atención</th>
-                      {!agendar && <th scope="col">Gestión comercial</th>}
-                      {administrador && <th scope="col">Visita técnica</th>}
-                      {vendedor && <th scope="col">Visita comercial</th>}
-                      {!agendar && <th scope="col">Contacto</th>}
+                      <th scope="col" className="text-end">{agendar ? "Visita técnica" : "Acciones"}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -684,57 +721,7 @@ export function RegistrosInicialesPagina({
                         <td data-label="Ubicación">
                           {nombreUbicacionComercial(r.ubicacion_comercial)}
                         </td>
-                        {renderContinuacion?.(r, ({ atencion, acciones, visita }) => (
-                          <>
-                            <td data-label="Atención">{atencion}</td>
-                            {!agendar && <td data-label="Gestión comercial">{acciones}</td>}
-                            {vendedor && <td data-label="Visita comercial" className="celda-acciones">{visita || "—"}</td>}
-                          </>
-                        )) || (
-                          <>
-                            <td data-label="Atención">—</td>
-                            {!agendar && <td data-label="Gestión comercial">—</td>}
-                            {vendedor && <td data-label="Visita comercial">—</td>}
-                          </>
-                        )}
-                        {administrador && (
-                          <td data-label="Visita técnica" className="celda-acciones">
-                            {!r.lote_demostracion && (
-                              <AccionListado
-                                texto="Agendar"
-                                className={agendar ? "btn-primary" : "btn-outline-primary"}
-                                etiqueta={`Agendar visita técnica para ${r.nombre}`}
-                                aria-haspopup="dialog"
-                                disabled={guardando}
-                                onClick={() => {
-                                  cambiarAviso("");
-                                  elegirParaVisita(r);
-                                }}
-                              />
-                            )}
-                          </td>
-                        )}
-                        {!agendar && <td data-label="Contacto" className="celda-acciones">
-                          <div className="acciones-registro acciones-contacto">
-                            <AccionListado
-                              texto="Editar"
-                              etiqueta={`Editar ${r.nombre}`}
-                              onClick={() => {
-                                cambiarAviso("");
-                                cambiarParametros({ ...retorno, registro: r.id });
-                              }}
-                            />
-                            {administrador && !r.lote_demostracion && (
-                              <AccionListado
-                                texto="Eliminar"
-                                className="btn-outline-danger"
-                                disabled={guardando}
-                                etiqueta={`Eliminar ${r.nombre}`}
-                                onClick={() => solicitarBaja(r)}
-                              />
-                            )}
-                          </div>
-                        </td>}
+                        {renderContinuacion?.(r, contenido => celdas(r, contenido)) || celdas(r)}
                       </tr>
                     ))}
                   </tbody>

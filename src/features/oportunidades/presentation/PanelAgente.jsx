@@ -1,3 +1,4 @@
+import { FiltrosListado } from "../../../shared/ui/FiltrosListado.jsx";
 import { useEffect, useState } from "react";
 import { ResultadosAgente } from "./ResultadosAgente.jsx";
 import { Link, useSearchParams } from "react-router-dom";
@@ -134,9 +135,7 @@ export function PanelAgente({
                 <Link className="btn btn-primary" to="/prospectos?nuevo=1">
                   Nuevo prospecto
                 </Link>
-                <Link className="btn btn-outline-primary" to="/recuperacion">
-                  Mis recuperaciones
-                </Link>
+                <Link to="/agenda">Agenda de llamadas</Link>
               </>
             ) : admin ? (
               <Link className="btn btn-outline-primary" to="/agenda">
@@ -177,22 +176,19 @@ export function PanelAgente({
                 />{" "}
                 Disponible para recibir recuperaciones
               </label>
-              {datos.disponible && filas.libres.length > 0 && (
-                <Link to="/recuperacion?grupo=libres">
-                  Sin asignar ({filas.libres.length})
-                </Link>
-              )}
               {aviso && <span role="status">{aviso}</span>}
             </div>
           )}
           {inicio ? (
             <>
-              <h2 className="h5">Para atender ahora</h2>
-              <div className="row g-3 mb-4">
-                {indicadores.map((k) => (
-                  <div className="col-6 col-lg-4" key={k}>
-                    <Link
-                      className="card card-body mb-0 h-100 border"
+            <div className="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+              <h2 className="h5 mb-0">Para atender ahora</h2>
+              <Link to="/recuperacion">Ver recuperaciones →</Link>
+            </div>
+            {!indicadores.some(k=>k!=="ventas" && filas[k].length>0) && <p>Sin llamadas ni recuperaciones pendientes para hoy.</p>}
+            <div className="pendientes-agente">
+              {indicadores.filter(k=>filas[k].length>0).map((k) => (
+                  <Link key={k}
                       to={"/recuperacion?grupo=" + k}
                     >
                       <strong
@@ -215,12 +211,8 @@ export function PanelAgente({
                             ? "Llamadas vencidas"
                             : grupos[k]}
                     </Link>
-                  </div>
                 ))}
               </div>
-              <Link to="/agenda" className="btn btn-outline-primary mb-3">
-                Agenda de llamadas
-              </Link>
               <ResultadosAgente
                 gestion={gestion}
                 mes={mes}
@@ -247,7 +239,7 @@ export function PanelAgente({
                 </label>
               )}
               <div
-                className="d-flex flex-wrap gap-2 mb-3"
+            className="vistas-listado"
                 role="group"
                 aria-label="Filtrar por estado"
               >
@@ -255,30 +247,26 @@ export function PanelAgente({
                   <button
                     key={k}
                     aria-pressed={actual === k}
-                    className={
-                      "btn " +
-                      (actual === k ? "btn-primary" : "btn-outline-primary")
-                    }
                     onClick={() => cambiar({ grupo: k })}
                   >
                     {grupos[k]} ({filas[k].length})
                   </button>
                 ))}
               </div>
-              {!agenda && (
-                <FiltroUbicacionComercial valor={zona} cambiar={filtrar} />
-              )}
-              <div className="d-flex gap-2 flex-wrap mb-3 align-items-end">
-                <label className="flex-grow-1">
-                  Buscar por prospecto o necesidad
-                  <input
+          <div className="busqueda-agente">
+            {agenda ? <label className="flex-grow-1">Buscar por prospecto o necesidad
+              <input type="search" className="form-control" value={texto} onChange={e=>buscar(e.target.value)}/>
+            </label> : <FiltrosListado activos={zona ? 1 : 0} limpiar={()=>filtrar("")} busqueda={
+            <label>Buscar por prospecto o necesidad
+              <input
                     type="search"
                     className="form-control"
                     value={texto}
                     onChange={(e) => buscar(e.target.value)}
                   />
                 </label>
-                {mensual && (
+            }><FiltroUbicacionComercial valor={zona} cambiar={filtrar} /></FiltrosListado>}
+            {mensual && (
                   <label>
                     Mes{" "}
                     <input
@@ -290,17 +278,6 @@ export function PanelAgente({
                       }
                     />
                   </label>
-                )}
-                {(zona || texto) && (
-                  <button
-                    className="btn btn-outline-secondary"
-                    onClick={() => {
-                      buscar("");
-                      filtrar("");
-                    }}
-                  >
-                    Limpiar filtros
-                  </button>
                 )}
               </div>
               {actual === "libres" && (

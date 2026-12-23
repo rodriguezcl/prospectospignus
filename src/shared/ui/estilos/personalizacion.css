@@ -482,25 +482,6 @@ button:focus-visible {
   min-height: 2rem;
   min-width: 2.5rem;
 }
-.tabla-prospectos th:nth-child(1) {
-  width: 20%;
-}
-.tabla-prospectos th:nth-child(2) {
-  width: 8%;
-}
-.tabla-prospectos th:nth-child(3) {
-  width: 18%;
-}
-.tabla-prospectos th:nth-child(4) {
-  width: 36%;
-}
-.tabla-prospectos th:last-child {
-  width: 18%;
-}
-.tabla-prospectos th:nth-child(5):not(:last-child) {
-  width: 1%;
-  white-space: nowrap;
-}
 .negociaciones-selector {
   list-style: none;
   padding: 0;

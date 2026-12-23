@@ -1,4 +1,6 @@
+import { PanelContextual } from "../../../shared/ui/PanelContextual.jsx";
 import { AtencionProspecto } from "./AtencionProspecto.jsx";
+import { RegistrarContacto } from "./RegistrarContacto.jsx";
 import { AccionListado } from "../../../shared/ui/AccionListado.jsx";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
@@ -60,6 +62,7 @@ export function ContinuarRegistro({ registro, gestion, perfil, presentar }) {
       : {
           atencion: (
             <AtencionProspecto
+              compacta={Boolean(presentar)}
               nombreProspecto={registro.nombre}
               atencion={contexto.atencion}
               perfil={perfil}
@@ -91,8 +94,13 @@ export function ContinuarRegistro({ registro, gestion, perfil, presentar }) {
                 }}
               />
             )),
-          acciones: (
+          acciones: (extras) => (
             <AccionesNegociaciones
+              extras={extras}
+              gestion={gestion}
+              actualizada={
+                presentar ? () => revisarAtencion((n) => n + 1) : undefined
+              }
               registro={registro}
               contexto={contexto}
               perfil={perfil}
@@ -104,16 +112,50 @@ export function ContinuarRegistro({ registro, gestion, perfil, presentar }) {
   ) : (
     <div className="seguimiento-prospecto">
       {contenido.atencion}
-      {contenido.acciones}
+      {contenido.acciones?.()}
     </div>
   );
 }
 
-export function AccionesNegociaciones({ registro, contexto, perfil }) {
+export function AccionesNegociaciones({
+  registro,
+  contexto,
+  perfil,
+  extras,
+  gestion,
+  actualizada,
+}) {
   const selector = useRef(null);
+  const [contacto, registrar] = useState(false);
+  const { atencion } = contexto;
+  const permiteContacto =
+    actualizada &&
+    atencion?.vendedor_id &&
+    (atencion.vendedor_id === perfil.id || perfil.rol === "administrador");
   const accesibles = contexto.casos.filter((c) => c.accesible !== false);
-  if (perfil.rol === "agente" && !accesibles.length) return <small>Sin negociaciones para consultar</small>;
-  if (!accesibles.length && !puedeAtender(contexto.atencion, perfil))
+  const agrupar = extras || (permiteContacto && accesibles.length > 0);
+  const botonContacto = permiteContacto && (
+    <button
+      type="button"
+      className="btn btn-link btn-sm"
+      onClick={() => registrar(true)}
+    >
+      Registrar contacto
+    </button>
+  );
+  const nueva = perfil.rol !== "agente" &&
+    !registro.lote_demostracion &&
+    puedeAtender(contexto.atencion, perfil) && (
+      <AccionListado
+        texto="Nueva cotización"
+        etiqueta="Nueva cotización"
+        className={accesibles.length ? "btn-outline-primary" : "btn-primary"}
+        to={`/cotizaciones?nueva=si&registro=${registro.id}`}
+      />
+    );
+  if (!extras && perfil.rol === "agente" && !accesibles.length)
+    return <small>Sin negociaciones para consultar</small>;
+  if (!extras && !accesibles.length && !puedeAtender(contexto.atencion, perfil))
     return (
       <small>
         {perfil.rol === "vendedor" && !contexto.atencion?.vendedor_id
@@ -156,17 +198,28 @@ export function AccionesNegociaciones({ registro, contexto, perfil }) {
           </dialog>
         </>
       )}
-      {perfil.rol !== "agente" && !registro.lote_demostracion &&
-        puedeAtender(contexto.atencion, perfil) && (
-          <AccionListado
-            texto="Nueva cotización"
-            etiqueta="Nueva cotización"
-            className={
-              accesibles.length ? "btn-outline-primary" : "btn-primary"
-            }
-            to={`/cotizaciones?nueva=si&registro=${registro.id}`}
-          />
-        )}
+      {(!agrupar || !accesibles.length) && nueva}
+      {agrupar ? (
+        <PanelContextual acciones titulo={registro.nombre}>
+          {accesibles.length > 0 && nueva}
+          {botonContacto}
+          {extras}
+        </PanelContextual>
+      ) : (
+        botonContacto
+      )}
+      {contacto && (
+        <RegistrarContacto
+          gestion={gestion}
+          atencion={atencion}
+          nombre={registro.nombre}
+          cerrar={() => registrar(false)}
+          listo={() => {
+            registrar(false);
+            actualizada();
+          }}
+        />
+      )}
     </div>
   );
 }

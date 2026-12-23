@@ -1,3 +1,4 @@
+import { PanelContextual } from "../../../shared/ui/PanelContextual.jsx";
 import { resumenPago } from "../../../shared/ui/resumenPago.js";
 import { mostrarFecha } from "../domain/circuito.js";
 import { prepararPresupuesto } from "./presupuestoPdf.js";
@@ -905,8 +906,7 @@ export function PropuestaComercial({
         </p>
       )}
       {mostrarCotizador && (
-        <details className="my-3">
-          <summary>Ayuda para cotizar</summary>
+          <PanelContextual texto="Ayuda para cotizar" titulo="Cómo preparar una cotización">
           <p>
             Calculá el presupuesto, elegí el pago y registrá lo ofrecido. Cuando
             el cliente acepte, usá Registrar venta.
@@ -924,7 +924,7 @@ export function PropuestaComercial({
               . Podés ajustar la cotización según el relevamiento.
             </p>
           )}
-        </details>
+          </PanelContextual>
       )}
       {error && (
         <p role="alert" className="alert alert-danger">
@@ -956,7 +956,7 @@ export function PropuestaComercial({
               <details
                 ref={armado}
                 tabIndex={-1}
-                className="border rounded p-3 mb-3"
+                className="paso-oferta border rounded p-3 mb-3"
                 open={mostrarArmado}
               >
                 <summary
@@ -968,19 +968,7 @@ export function PropuestaComercial({
                 >
                   1. Preparar cotización ·{" "}
                   {kit?.nombre || "Elegí un plan o kit"}
-                  {!mostrarArmado && (
-                    <button
-                      type="button"
-                      className="btn btn-primary btn-sm ms-3 my-1"
-                      onClick={(e) => {
-                        e.preventDefault();
-                        e.stopPropagation();
-                        volverAlArmado();
-                      }}
-                    >
-                      Modificar cotización
-                    </button>
-                  )}
+                    {!mostrarArmado && <span className="editar-paso">Modificar cotización</span>}
                 </summary>
                 <div className="row g-3 mt-1">
                   <label className="col-md-6">
@@ -1461,7 +1449,7 @@ export function PropuestaComercial({
                 </button>
               </details>
               <details
-                className="border rounded p-3 my-3"
+                className="paso-oferta border rounded p-3 my-3"
                 ref={panelPago}
                 tabIndex={-1}
                 open={!mostrarArmado && !registrando && !!conceptos.length}
@@ -1475,19 +1463,7 @@ export function PropuestaComercial({
                   }}
                 >
                   2. Presupuesto y forma de pago
-                  {!!conceptos.length && (mostrarArmado || registrando) && (
-                    <button
-                      type="button"
-                      className="btn btn-primary btn-sm ms-3 my-1"
-                      onClick={(e) => {
-                        e.preventDefault();
-                        e.stopPropagation();
-                        cambiarOferta();
-                      }}
-                    >
-                      Modificar pago
-                    </button>
-                  )}
+                    {!!conceptos.length && (mostrarArmado || registrando) && <span className="editar-paso">Modificar pago</span>}
                   {!conceptos.length && (
                     <span className="small fw-normal ms-2">
                       Calculá la cotización en el paso 1
@@ -1586,7 +1562,7 @@ export function PropuestaComercial({
           )}
           <details
             open={registrando && !mostrarArmado && !!conceptos.length}
-            className="border rounded p-3 my-3"
+            className="paso-oferta border rounded p-3 my-3"
             ref={panelResumen}
             tabIndex={-1}
           >
@@ -1732,8 +1708,7 @@ export function PropuestaComercial({
                     {ocupado ? "Guardando…" : "Confirmar ofrecimiento"}
                   </button>
                 </div>
-                <details className="small mt-3">
-                  <summary>Qué se registra</summary>
+                <PanelContextual texto="Qué se registra" titulo="Al confirmar el ofrecimiento">
                   <p>
                     Esta oferta reemplaza a la anterior como referencia; no suma
                     sus importes. Las anteriores quedan en el historial.
@@ -1749,15 +1724,14 @@ export function PropuestaComercial({
                       enviar el contexto al agente.
                     </p>
                   )}
-                </details>
+                </PanelContextual>
               </div>
             )}
           </details>
         </fieldset>
       )}
       {historial.length > 0 && (
-        <details className="mt-3">
-          <summary>Historial de ofrecimientos</summary>
+        <PanelContextual texto="Ofrecimientos anteriores" titulo="Historial de ofrecimientos">
 
           {historial.map((p) => (
             <article key={p.id} className="border-bottom py-3">
@@ -1823,7 +1797,7 @@ export function PropuestaComercial({
               ))}
             </article>
           ))}
-        </details>
+        </PanelContextual>
       )}
     </details>
   );

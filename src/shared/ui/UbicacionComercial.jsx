@@ -26,7 +26,7 @@ export function CampoUbicacionComercial({ valor = "" }) {
 export function FiltroUbicacionComercial({ valor, cambiar }) {
   return (
     <div
-      className="d-flex flex-wrap gap-2 mb-3"
+      className="vistas-listado ubicaciones"
       role="group"
       aria-label="Filtrar por ubicación del prospecto"
     >

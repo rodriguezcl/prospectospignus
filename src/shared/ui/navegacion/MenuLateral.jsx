@@ -65,9 +65,7 @@ export function MenuLateral({
             ))}
           </ul>
         </nav>
-        <div className="nota-menu">
-          <span className="punto" /> Entorno de desarrollo
-        </div>
+        {import.meta.env?.DEV && <div className="nota-menu">Entorno de desarrollo</div>}
       </div>
     </aside>
   );

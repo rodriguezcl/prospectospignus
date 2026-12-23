@@ -1,3 +1,4 @@
+import { PanelContextual } from "../../../shared/ui/PanelContextual.jsx";
 import { useEffect, useState } from "react";
 import { AccionListado } from "../../../shared/ui/AccionListado.jsx";
 import { useLocation } from "react-router-dom";
@@ -51,16 +52,14 @@ export function FilasVentas({ filas, gestion, perfil }) {
           <div>
             <strong>Inicial {monedaArgentina(v.resultado_visita.precio)}</strong>
             <div>Mensualidad {monedaArgentina(v.resultado_visita.mensualidad)}</div>
-            <details className="detalle-secundario">
-              <summary>Detalle de la visita</summary>
+              <PanelContextual texto="Ver instalación" titulo={v.nombre}>
               <p>Instalación · {v.resultado_visita.instalado}</p>
               <p>Comodato · {v.resultado_visita.comodato}</p>
               <p>Equipos vendidos · {v.resultado_visita.vendido}</p>
-            </details>
+              </PanelContextual>
           </div>
         )}
-        {!v.directa && <details className="detalle-secundario">
-          <summary>Condiciones y confirmación</summary>
+            {!v.directa && <PanelContextual texto="Condiciones" titulo="Condiciones y confirmación">
           <p>
             Vendedor de visita: {v.vendedor_visita_nombre || "No informado"}
           </p>
@@ -69,7 +68,7 @@ export function FilasVentas({ filas, gestion, perfil }) {
           </p>
           {v.canal_confirmacion || "Canal no informado"}
           <small className="d-block">{fecha(v.confirmado_en)}</small>
-        </details>}
+            </PanelContextual>}
       </td>
       <td data-label="Detalle">
         <AccionListado
@@ -136,26 +135,21 @@ export function VentasPagina({ gestion, perfil }) {
         Ventas confirmadas en Cotizaciones o Agenda. No acredita instalación,
         contrato ni cobro.
       </p>
+      <PanelContextual texto="Qué ventas se incluyen" titulo="Criterios de cierre">
       <p>
         Las visitas marcadas como vendidas cuentan aunque no haya cotización.{" "}
         {perfil.rol === "administrador"
           ? "La instalación se registra por separado con su respaldo."
           : "Administración confirma la instalación por separado."}
       </p>
-      <details className="detalle-secundario mb-3">
-        <summary>
-          {perfil.rol === "administrador"
-            ? "Cierres de todo el equipo"
-            : "Mis cierres"}{" "}
-          · criterio de consulta
-        </summary>
+        <p>En el histórico se muestra el mes informado cuando no hay fecha exacta de cierre.</p>
         <p>
           {perfil.rol === "administrador"
             ? "Ves los cierres de todo el equipo."
             : "Ves únicamente los cierres atribuidos a vos, aunque hayas participado en otros casos."}{" "}
           Cada caso se cuenta una sola vez.
         </p>
-      </details>
+      </PanelContextual>
       {perfil.rol !== "agente" && <div className="vistas-listado" role="group" aria-label="Resultados comerciales">
         {[false, true].map((valor) => (
           <button type="button" key={String(valor)} aria-pressed={sinVenta === valor}
@@ -199,7 +193,7 @@ export function VentasPagina({ gestion, perfil }) {
                 </select>
               </label>
             )}
-            <button
+          {(mes || responsable) && <button
               className="btn btn-outline-secondary"
               onClick={() => {
                 cambiarMes("");
@@ -208,7 +202,7 @@ export function VentasPagina({ gestion, perfil }) {
               }}
             >
               Limpiar filtros
-            </button>
+          </button>}
             <button
               className="btn btn-outline-primary"
               disabled={cargando}
@@ -217,11 +211,7 @@ export function VentasPagina({ gestion, perfil }) {
               Actualizar
             </button>
           </div>
-          <p className="text-muted">
-            {mes ? `Período: ${periodo(`${mes}-01`)}` : "Todos los meses"}. En
-            el histórico se muestra el mes informado cuando no hay fecha exacta
-            de cierre.
-          </p>
+          <p className="text-muted">{mes ? periodo(`${mes}-01`) : "Todos los meses"}</p>
           {error && (
             <p role="alert" className="alert alert-danger">
               {error}
@@ -254,7 +244,7 @@ export function VentasPagina({ gestion, perfil }) {
               {!resultado.filas.length && (
                 <p>No hay {sinVenta ? "visitas sin venta" : "ventas concretadas"} para estos filtros.</p>
               )}
-              <div className="d-flex flex-wrap gap-3 align-items-center">
+            {(resultado.total > 20 || pagina > 0) && <div className="d-flex flex-wrap gap-3 align-items-center">
                 <button
                   className="btn btn-outline-secondary"
                   disabled={!pagina}
@@ -270,7 +260,7 @@ export function VentasPagina({ gestion, perfil }) {
                 >
                   Siguiente
                 </button>
-              </div>
+            </div>}
             </>
           )}
         </div>

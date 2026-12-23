@@ -75,6 +75,34 @@ test("acciones comerciales: un selector para varias negociaciones conserva desti
   assert.match(sinCasos, /aria-label="Nueva cotización"/);
   assert.doesNotMatch(sinCasos, /Ver negociaciones|Abrir negociación/);
 });
+test("Prospectos prioriza la cotización actual y agrupa las demás acciones por contacto", () => {
+  const props = {
+    perfil: { id: "v", rol: "vendedor" },
+    registro: { id: "r", nombre: "Contacto" },
+    extras: h("button", null, "Editar prospecto"),
+  };
+  const mostrar = (casos, vendedor_id = "v") =>
+    dibujar(AccionesNegociaciones, { ...props, contexto: { atencion: { vendedor_id }, casos } });
+  const [fila, panel] = mostrar([{ id: "a", estado: "cotizacion" }]).split("<dialog");
+  assert.match(fila, /Ver última cotización/);
+  assert.match(fila, /aria-haspopup="dialog"/);
+  assert.doesNotMatch(fila, /Nueva cotización|Editar prospecto/);
+  assert.match(panel, /Nueva cotización/);
+  assert.match(panel, /Editar prospecto/);
+  assert.match(mostrar([]).split("<dialog")[0], /Nueva cotización/);
+  assert.doesNotMatch(mostrar([], "otro"), /Nueva cotización/);
+});
+
+test("Los filtros secundarios empiezan ocultos y se pueden limpiar sin desplegarlos", () => {
+  const { FiltrosListado } = cargar("../src/shared/ui/FiltrosListado.jsx");
+  const props = { busqueda: h("input", { name: "buscar" }), limpiar() {} };
+  assert.doesNotMatch(dibujar(FiltrosListado, props), /<button/);
+  const html = dibujar(FiltrosListado, { ...props, activos: 2, children: h("select") });
+  assert.match(html, /aria-expanded="false"/);
+  assert.match(html, /Filtros \(2\)/);
+  assert.match(html, /Limpiar filtros.*hidden="".*<select/);
+});
+
 const { CrearProspecto } = cargar(
   "../src/features/oportunidades/presentation/CrearProspecto.jsx",
 );
@@ -166,7 +194,8 @@ test("simpleza: venta compacta preserva condiciones, atribución y confirmación
     ],
   });
   assert.equal((html.match(/<td/g) || []).length, 5);
-  assert.match(html, /<summary>Condiciones y confirmación<\/summary>/);
+  assert.match(html, /aria-label="Condiciones · Condiciones y confirmación"/);
+  assert.doesNotMatch(html, /<details/);
   assert.match(html, /Condición acordada/);
   assert.match(html, /Vendedor de visita: Vendedor/);
   assert.match(html, /Presencial/);

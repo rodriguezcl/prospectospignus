@@ -1,3 +1,4 @@
+import { FiltrosListado } from "../../../shared/ui/FiltrosListado.jsx";
 import { useState } from "react";
 import { servicios, tipologiasProducto } from "../domain/catalogo.js";
 
@@ -109,25 +110,33 @@ export function TablaCatalogo({
         comparar.compare(a.codigo ?? "", b.codigo ?? "") ||
         comparar.compare(a.id, b.id),
     );
-  const filtros = Boolean(busqueda || segmento || marca);
+  const limpiar = () => {
+    filtrarSegmento("");
+    filtrarMarca("");
+  };
 
   return (
     <>
-      <div className="row g-3 align-items-end mb-3">
-        <label className={productos ? "col-12 col-lg-4" : "col-12 col-md-9"}>
-          Buscar en {titulo.toLocaleLowerCase("es-AR")}
-          <input
-            type="search"
-            className="form-control mt-1"
-            value={busqueda}
-            placeholder={
-              productos ? "Nombre, código o marca…" : "Nombre de la marca…"
-            }
-            onChange={(e) => buscar(e.target.value)}
-          />
-        </label>
+      <FiltrosListado
+        activos={[segmento, marca].filter(Boolean).length}
+        limpiar={limpiar}
+        busqueda={
+          <label>
+            Buscar en {titulo.toLocaleLowerCase("es-AR")}
+            <input
+              type="search"
+              className="form-control mt-1"
+              value={busqueda}
+              placeholder={
+                productos ? "Nombre, código o marca…" : "Nombre de la marca…"
+              }
+              onChange={(e) => buscar(e.target.value)}
+            />
+          </label>
+        }
+      >
         {productos && (
-          <label className="col-12 col-sm-6 col-lg-3">
+          <label>
             Marca
             <select
               className="form-select mt-1"
@@ -146,7 +155,7 @@ export function TablaCatalogo({
           </label>
         )}
         {productos && (
-          <label className="col-12 col-sm-6 col-lg-3">
+          <label>
             Segmento
             <select
               className="form-select mt-1"
@@ -162,21 +171,7 @@ export function TablaCatalogo({
             </select>
           </label>
         )}
-        <div className="col-auto">
-          <button
-            type="button"
-            className="btn btn-outline-secondary"
-            disabled={!filtros}
-            onClick={() => {
-              buscar("");
-              filtrarSegmento("");
-              filtrarMarca("");
-            }}
-          >
-            Limpiar
-          </button>
-        </div>
-      </div>
+      </FiltrosListado>
       <p className="small text-muted mb-2" role="status">
         {visibles.length} de {filas.length} registros · {columnaOrden.titulo}{" "}
         {orden.direccion === 1 ? "A–Z" : "Z–A"}.

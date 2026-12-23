@@ -1,3 +1,4 @@
+import { PanelContextual } from "../../../shared/ui/PanelContextual.jsx";
 import { useNavigate } from "react-router-dom";
 import { GestionRecuperacion } from "./GestionRecuperacion.jsx";
 import { PanelAgente } from "./PanelAgente.jsx";
@@ -223,19 +224,10 @@ export function OportunidadesPagina({
           <h1 id="titulo-oportunidades">
             {soloRecuperacion ? "Recuperación comercial" : "Cotizaciones"}
           </h1>
-          <p className="text-muted">
-            {soloRecuperacion
-              ? "Retomá los casos derivados y registrá la propuesta final."
-              : negociaciones
-                ? "Filtrá por etapa y abrí una negociación para continuar el seguimiento o registrar la venta."
-                : perfil.rol === "vendedor"
-                  ? "Elegí Tomar antes de contactar al prospecto o abrí una negociación existente."
-                  : "Buscá un prospecto para cotizar o abrí una negociación existente."}
-          </p>
+          {soloRecuperacion && <p className="text-muted">Retomá los casos derivados y registrá la propuesta final.</p>}
         </div>
         <div className="acciones-cabecera">
           {!soloRecuperacion && !id && !nueva && (
-            <>
               <Link
                 to={
                   negociaciones && !soloRecuperacion
@@ -246,13 +238,6 @@ export function OportunidadesPagina({
               >
                 Nueva cotización
               </Link>
-              <Link
-                to="/prospectos?nuevo=1"
-                className="btn btn-outline-secondary"
-              >
-                Nuevo prospecto
-              </Link>
-            </>
           )}
           <button
             className="btn btn-outline-secondary"
@@ -264,14 +249,14 @@ export function OportunidadesPagina({
         </div>
       </header>
       {!soloRecuperacion && (
-        <details className="detalle-secundario mb-3">
-          <summary>Cómo funciona esta bandeja</summary>
+        <PanelContextual texto="Guía de cotizaciones" titulo="Cómo funciona esta bandeja">
+          <p>Si el contacto todavía no figura en la lista, <Link to="/prospectos?nuevo=1">cargá el prospecto</Link>.</p>
           <p>
             Usá una cotización por necesidad. Si el cliente pide cambios, elegí
             Seguir negociando en la propuesta existente. Cuando la acepte, elegí
             Registrar venta. La instalación se informa por separado.
           </p>
-        </details>
+        </PanelContextual>
       )}
       {agente && (
         <PanelAgente gestion={gestion} perfil={perfil} revision={revision} />
@@ -552,13 +537,6 @@ export function OportunidadesPagina({
                     revisar((n) => n + 1);
                   }}
                 />
-                <details className="my-3">
-                  <summary>
-                    {vinculada?.origen === "visita" &&
-                    opciones.includes("reprogramar")
-                      ? "Reprogramar visita y ver datos de seguimiento"
-                      : "Datos de seguimiento y responsables"}
-                  </summary>
                   {vinculada?.origen === "visita" &&
                     opciones.includes("reprogramar") && (
                       <button
@@ -568,6 +546,7 @@ export function OportunidadesPagina({
                         Reprogramar visita del {mostrarFecha(vinculada.inicio)}
                       </button>
                     )}
+                <PanelContextual texto="Seguimiento y responsables" titulo="Datos de seguimiento">
                   <dl>
                     <dt>Ciclo comercial</dt>
                     <dd>{detalle.ciclo || 1}</dd>
@@ -632,7 +611,7 @@ export function OportunidadesPagina({
                       {detalle.condiciones || "Sin registrar"}
                     </dd>
                   </dl>
-                </details>
+                </PanelContextual>
                 {!!secundarias.length && (
                   <details className="my-3">
                     <summary>
@@ -656,8 +635,7 @@ export function OportunidadesPagina({
                 {detalle.puede_anular && (
                   <AnularCotizacion guardar={guardar} ocupado={ocupado} />
                 )}
-                <details className="mt-4">
-                  <summary>Historial de la negociación</summary>
+                <PanelContextual texto="Ver historial" titulo="Historial de la negociación">
                   {!detalle.puede_anular &&
                     perfil.rol === "vendedor" &&
                     detalle.responsable_id === perfil.id &&
@@ -691,7 +669,7 @@ export function OportunidadesPagina({
                       )}
                     </article>
                   ))}
-                </details>
+                </PanelContextual>
               </div>
             )
           )}
@@ -719,10 +697,7 @@ export function OportunidadesPagina({
               busqueda={busqueda}
               buscar={buscar}
               paginar={paginar}
-              limpiar={() => {
-                filtrarUbicacion("");
-                filtrar(soloRecuperacion ? "recuperacion" : "");
-              }}
+                limpiar={() => filtrar(soloRecuperacion ? "recuperacion" : "")}
             >
               <label>
                 Filtrar etapa
@@ -841,7 +816,7 @@ export function OportunidadesPagina({
                 filtros.
               </p>
             )}
-            <div className="d-flex flex-wrap gap-3 align-items-center">
+            {lista.total > 20 || pagina > 0 ? <div className="d-flex flex-wrap gap-3 align-items-center">
               <button
                 className="btn btn-outline-secondary"
                 disabled={!pagina || cargando}
@@ -859,7 +834,7 @@ export function OportunidadesPagina({
               >
                 Siguiente
               </button>
-            </div>
+            </div> : <small>{lista.total} {lista.total===1?"negociación":"negociaciones"}</small>}
           </div>
         </div>
       )}

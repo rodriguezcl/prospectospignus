@@ -3,13 +3,21 @@ import { useEffect, useId, useRef } from "react";
 let abiertos = 0;
 let overflowAnterior = "";
 
-/** Montar solo mientras la acción está abierta. El diálogo nativo contiene el foco. */
-export function Modal({ titulo, cerrar, ocupado = false, error, children }) {
+/** Los paneles de consulta también pueden permanecer montados y cerrados. */
+export function Modal({
+  titulo,
+  cerrar,
+  ocupado = false,
+  error,
+  children,
+  abierto = true,
+}) {
   const dialogo = useRef(null);
   const encabezado = useRef(null);
   const mensajeError = useRef(null);
   const id = useId();
   useEffect(() => {
+    if (!abierto) return;
     const elemento = dialogo.current;
     const origen = document.activeElement;
     if (abiertos++ === 0) {
@@ -23,13 +31,13 @@ export function Modal({ titulo, cerrar, ocupado = false, error, children }) {
       if (--abiertos === 0) document.body.style.overflow = overflowAnterior;
       if (origen?.isConnected) origen.focus({ preventScroll: true });
     };
-  }, []);
+  }, [abierto]);
   useEffect(() => {
-    if (error) {
+    if (abierto && error) {
       dialogo.current.scrollTop = 0;
       mensajeError.current?.focus({ preventScroll: true });
     }
-  }, [error]);
+  }, [abierto, error]);
   function solicitarCierre() {
     if (!ocupado && !dialogo.current.querySelector('[aria-busy="true"]'))
       cerrar();

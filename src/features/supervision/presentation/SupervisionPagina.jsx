@@ -1,3 +1,4 @@
+import { PanelContextual } from "../../../shared/ui/PanelContextual.jsx";
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { agrupar } from "../domain/cartera.js";
@@ -148,25 +149,16 @@ export function SupervisionPagina({
         .includes(buscar.toLowerCase().trim()),
   );
   function abrir(clave) {
-    if (admin && compacto)
-      return (
-        <Link key={clave} to={destino(clave, quien, periodo)}>
-          {indicador(clave)}
-        </Link>
-      );
-    return (
-      <button
-        key={clave}
-        aria-pressed={vista === clave}
-        onClick={() =>
-          compacto
-            ? cambiar(clave)
-            : set({ vista: clave, persona: quien, mes: periodo })
-        }
-      >
-        {indicador(clave)}
-      </button>
-    );
+    const contenido = <>{indicador(clave)}<i aria-hidden="true" className="bi bi-chevron-right" /></>;
+    return admin ? <Link key={clave} to={destino(clave, quien, periodo)}>{contenido}</Link>
+      : <button key={clave} onClick={() => cambiar(clave)}>{contenido}</button>;
+  }
+  function grupo(titulo, claves) {
+    const pendientes = claves.filter(k=>grupos[k].length);
+    return <section className="bloque-pendientes">
+      <h3>{titulo}</h3>
+      {pendientes.length ? pendientes.map(abrir) : <p>Sin pendientes</p>}
+    </section>;
   }
   function indicador(k) {
     return (
@@ -181,7 +173,7 @@ export function SupervisionPagina({
         >
           {grupos[k].length}
         </strong>
-        {titulos[k]}
+        <span>{titulos[k]}</span>
       </>
     );
   }
@@ -260,10 +252,7 @@ export function SupervisionPagina({
                     {mostrar(f.proxima)}
                   </small>
                   {f.resumen && (
-                    <details>
-                      <summary>Última gestión</summary>
-                      <p className="texto-con-saltos">{f.resumen}</p>
-                    </details>
+                  <p className="texto-con-saltos mb-0">{f.resumen}</p>
                   )}
                   {f.oferta && (
                     <div>
@@ -378,7 +367,7 @@ export function SupervisionPagina({
     </>
   );
   return (
-    <section className="supervision card card-body mb-3">
+    <section className={compacto ? "supervision resumen-hoy card card-body" : "supervision card card-body mb-3"}>
       {!compacto ? (
         <>
           <h1>Supervisión</h1>
@@ -426,7 +415,9 @@ export function SupervisionPagina({
               recargar={recargar}
             />
           </div>
-          {renderAgentes?.(periodo,quien)}
+          {renderAgentes && <PanelContextual texto="Rendimiento de agentes" titulo="Resultados de recuperación">
+            {renderAgentes(periodo,quien)}
+          </PanelContextual>}
         </>
       ) : (
         <div className="d-flex justify-content-between flex-wrap">
@@ -444,22 +435,15 @@ export function SupervisionPagina({
           )}
         </div>
       )}
-      <small className="text-muted mb-2">
-        Pendientes actuales al {mostrar(datos.corte)} · Córdoba · Independientes
-        del mes de ventas
-      </small>
-      <div className="sup-indicadores">{turnos.map(abrir)}</div>
-      {admin && (
-        <div className="sup-indicadores">
-          {urgentes
-            .filter((k) => !quien || !["sinAgente", "libres"].includes(k))
-            .map(abrir)}
-        </div>
-      )}
+      <small className="text-muted">Al {mostrar(datos.corte)} · Hora de Córdoba</small>
+      {compacto && <div className="grupos-pendientes">
+        {grupo("Visitas", turnos)}
+        {admin && grupo("Atención de prospectos", quien ? ["sinIntento"] : ["libres","sinIntento","sinAgente"])}
+        {admin && grupo("Seguimiento comercial", ["atrasados","vencidas","retomar"])}
+      </div>}
       {!compacto && (
         <>
-          <details open={!quien && vista === "contactos"} className="my-2">
-            <summary>Cartera por responsable</summary>
+          <PanelContextual texto="Cartera por responsable" titulo="Cartera por responsable">
             <div className="table-responsive">
               <table className="table">
                 <thead>
@@ -531,7 +515,7 @@ export function SupervisionPagina({
                 </tbody>
               </table>
             </div>
-          </details>
+          </PanelContextual>
           <label>
             Ver cartera
             <select

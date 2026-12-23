@@ -29,10 +29,10 @@ export function ResultadosAgente({ gestion, mes, persona = "", revision = 0 }) {
     };
   }, [gestion, mes, revision]);
   const filas = datos?.filter((a) => !persona || a.id === persona);
-  if (filas?.length === 0) return null;
+  if (filas?.length === 0) return <p>Sin resultados de recuperación en este período.</p>;
   return (
-    <details className="card card-body mt-3">
-      <summary className="fw-bold">Resultados de recuperación · {mes}</summary>
+    <section className="card card-body mt-3">
+      <h2 className="h5">Resultados de recuperación · {mes}</h2>
       {error ? (
         <p role="alert">{error}</p>
       ) : !datos ? (
@@ -93,6 +93,6 @@ export function ResultadosAgente({ gestion, mes, persona = "", revision = 0 }) {
           ))}
         </>
       )}
-    </details>
+    </section>
   );
 }

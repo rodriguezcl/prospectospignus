@@ -1,3 +1,4 @@
+import { PanelContextual } from "../../../shared/ui/PanelContextual.jsx";
 import { enfocarPanel } from "../../../shared/ui/enfocarPanel.js";
 import { IconoAccion } from "../../../shared/ui/IconoAccion.jsx";
 import { ordenarAlfabeticamente } from "../../../shared/ui/ordenAlfabetico.js";
@@ -541,8 +542,27 @@ export function TimelineDia({
   const actividades = actividadesDelDia(filas, dia, ahora);
   const gestionaVisita = (a) =>
     !vendedor && usuarioId && ["visita", "visita_tecnica"].includes(a.tipo);
+  function pasosDisponibles(a) {
+    const propia = vendedor || (usuarioId && usuarioId === a.vendedor_id);
+    const visita = gestionaVisita(a);
+    const pasos = [];
+    if (a.estado === "programada") {
+      if (propia) pasos.push(["iniciar", "Iniciar"]);
+      if (visita && new Date(a.inicio_previsto) > ahora)
+        pasos.push(["adelantar", "Adelantar"]);
+    }
+    if ((propia || visita) && ["programada", "en_curso"].includes(a.estado))
+      pasos.push(["finalizar", "Finalizar"]);
+    return pasos.map(([accion, texto]) => (
+      <button key={accion} className="btn btn-primary btn-sm"
+        onClick={() => seleccionar(a, accion)}>
+        {texto}
+      </button>
+    ));
+  }
   const realizadas = actividades.filter((a) => a.estado === "realizada");
   const nodos = actividades.map((a) => ({
+    pasos: pasosDisponibles(a),
     instante: inicioActividad(a),
     actividad: a,
   }));
@@ -565,8 +585,7 @@ export function TimelineDia({
         · {actividades.filter((a) => a.estado === "programada").length}{" "}
         programadas
       </p>
-      <details className="detalle-secundario mb-3">
-        <summary>Distribución horaria y criterio de lectura</summary>
+      {realizadas.length > 0 && <PanelContextual texto="Distribución horaria" titulo={`Distribución del ${dia}`}>
         <p className="small">
           Realizadas:{" "}
           {
@@ -594,7 +613,7 @@ export function TimelineDia({
           sobre horarios declarados si existen; en caso contrario, sobre los
           previstos.
         </p>
-      </details>
+      </PanelContextual>}
       {!actividades.length && (
         <p className="alert alert-light">
           Sin actividad registrada para este día. Esto no acredita inactividad
@@ -639,6 +658,78 @@ export function TimelineDia({
                       : tiposActividad[n.actividad.tipo]} ·{" "}
                     {franjaActividad(n.actividad, dia, ahora)}
                   </p>
+                    {n.actividad.fin_previsto && <small>Hasta las {hora(n.actividad.fin_previsto)} (previsto)</small>}
+                  {n.actividad.nota && (
+                    <p className="agenda-texto">{n.actividad.nota}</p>
+                  )}
+                  {n.actividad.resultado_visita?.estado === "vendida" && (
+                    <p className="mb-1">
+                      Precio inicial {monedaArgentina(n.actividad.resultado_visita.precio)}
+                      {" · "}Mensualidad {monedaArgentina(n.actividad.resultado_visita.mensualidad)}
+                    </p>
+                  )}
+                  {n.actividad.resultado && (
+                    <p className="agenda-texto">
+                      <strong>Resultado o motivo: </strong>
+                      {n.actividad.resultado}
+                    </p>
+                  )}
+                    <div className="acciones-registro pie-acciones">
+                      {n.pasos[0]}
+                      <PanelContextual acciones titulo={n.actividad.titulo}
+                        texto={n.pasos.length ? "Más acciones" : "Ver detalles"}>
+                        {n.pasos.slice(1)}
+                    {n.actividad.registro_id && (
+                      <Link
+                        className="btn btn-outline-primary btn-sm"
+                        to={`/prospectos?registro=${n.actividad.registro_id}`}
+                      >
+                        Abrir prospecto
+                      </Link>
+                    )}
+                    {n.actividad.oportunidad_id && (
+                      <Link
+                        className="btn btn-outline-primary btn-sm"
+                        to={`/cotizaciones?id=${n.actividad.oportunidad_id}`}
+                      >
+                        Abrir negociación
+                        {n.actividad.origen === "visita" && n.actividad.estado==="programada" ? " / datos de seguimiento" : ""}
+                      </Link>
+                    )}
+                        {vendedor && n.actividad.estado === "programada" && n.actividad.origen === "manual" && (
+                          <button
+                            className="btn btn-outline-primary btn-sm"
+                            title="Editar o reprogramar actividad"
+                            aria-label="Editar o reprogramar actividad"
+                            onClick={() => seleccionar(n.actividad, "editar")}
+                          >
+                            <IconoAccion accion="editar" /> Editar / reprogramar
+                          </button>
+                        )}
+                    {vendedor && n.actividad.estado === "realizada" && (
+                      <button
+                        className="btn btn-outline-secondary btn-sm"
+                        onClick={() => seleccionar(n.actividad, "corregir")}
+                      >
+                        Corregir con motivo
+                      </button>
+                    )}
+                    {["programada", "en_curso"].includes(
+                      n.actividad.estado,
+                    ) && (
+                      <button
+                        className="btn btn-outline-danger btn-sm"
+                        onClick={() => seleccionar(n.actividad, "cancelar")}
+                      >
+                        Cancelar con motivo
+                      </button>
+                    )}
+                    <button
+                      className="btn btn-link btn-sm"
+                      onClick={() => historial(n.actividad)}
+                    >
+                      Historial
+                    </button>
                   <small className="d-block">
                     {["visita","seguimiento"].includes(n.actividad.origen)
                       ? "Coordinada desde Cotizaciones"
@@ -665,106 +756,7 @@ export function TimelineDia({
                       {mostrar(n.actividad.actualizado_en)}
                     </dd>
                   </dl>
-                  {n.actividad.nota && (
-                    <p className="agenda-texto">{n.actividad.nota}</p>
-                  )}
-                  {n.actividad.resultado_visita?.estado === "vendida" && (
-                    <p className="mb-1">
-                      Precio inicial {monedaArgentina(n.actividad.resultado_visita.precio)}
-                      {" · "}Mensualidad {monedaArgentina(n.actividad.resultado_visita.mensualidad)}
-                    </p>
-                  )}
-                  {n.actividad.resultado && (
-                    <p className="agenda-texto">
-                      <strong>Resultado o motivo: </strong>
-                      {n.actividad.resultado}
-                    </p>
-                  )}
-                  <div className="acciones-registro mb-3">
-                    {n.actividad.registro_id && (
-                      <Link
-                        className="btn btn-outline-primary btn-sm"
-                        to={`/prospectos?registro=${n.actividad.registro_id}`}
-                      >
-                        Abrir prospecto
-                      </Link>
-                    )}
-                    {n.actividad.oportunidad_id && (
-                      <Link
-                        className="btn btn-outline-primary btn-sm"
-                        to={`/cotizaciones?id=${n.actividad.oportunidad_id}`}
-                      >
-                        Abrir negociación
-                        {n.actividad.origen === "visita" && n.actividad.estado==="programada" ? " / datos de seguimiento" : ""}
-                      </Link>
-                    )}
-                  </div>
-                  <div className="acciones-registro pie-acciones">
-                    {(vendedor || (usuarioId && usuarioId === n.actividad.vendedor_id)) &&
-                      n.actividad.estado === "programada" && (
-                      <>
-                        <button
-                          className="btn btn-primary btn-sm"
-                          onClick={() => seleccionar(n.actividad, "iniciar")}
-                        >
-                          Iniciar
-                        </button>
-                        {vendedor && n.actividad.origen === "manual" && (
-                          <button
-                            className="btn btn-outline-primary btn-sm"
-                            title="Editar o reprogramar actividad"
-                            aria-label="Editar o reprogramar actividad"
-                            onClick={() => seleccionar(n.actividad, "editar")}
-                          >
-                            <IconoAccion accion="editar" /> Editar / reprogramar
-                          </button>
-                        )}
-                      </>
-                    )}
-                    {gestionaVisita(n.actividad) && n.actividad.estado === "programada" &&
-                      new Date(n.actividad.inicio_previsto) > ahora && (
-                        <button
-                          className="btn btn-outline-primary btn-sm"
-                          onClick={() => seleccionar(n.actividad, "adelantar")}
-                        >
-                          Adelantar
-                        </button>
-                      )}
-                    {(vendedor || (usuarioId && usuarioId === n.actividad.vendedor_id) || gestionaVisita(n.actividad)) &&
-                      ["programada", "en_curso"].includes(
-                        n.actividad.estado,
-                      ) && (
-                        <button
-                          className={n.actividad.estado === "en_curso" ? "btn btn-primary btn-sm" : "btn btn-outline-primary btn-sm"}
-                          onClick={() => seleccionar(n.actividad, "finalizar")}
-                        >
-                          Finalizar
-                        </button>
-                      )}
-                    {vendedor && n.actividad.estado === "realizada" && (
-                      <button
-                        className="btn btn-outline-secondary btn-sm"
-                        onClick={() => seleccionar(n.actividad, "corregir")}
-                      >
-                        Corregir con motivo
-                      </button>
-                    )}
-                    {["programada", "en_curso"].includes(
-                      n.actividad.estado,
-                    ) && (
-                      <button
-                        className="btn btn-outline-danger btn-sm"
-                        onClick={() => seleccionar(n.actividad, "cancelar")}
-                      >
-                        Cancelar con motivo
-                      </button>
-                    )}
-                    <button
-                      className="btn btn-link btn-sm"
-                      onClick={() => historial(n.actividad)}
-                    >
-                      Historial
-                    </button>
+                      </PanelContextual>
                   </div>
                 </div>
               </article>
@@ -1024,43 +1016,24 @@ function AgendaAutorizada({ gestion, perfil }) {
       <header className="cabecera-tarea">
         <div>
           <h1>{esVendedor ? "Mi agenda" : "Agenda del equipo"}</h1>
-          <p>{esVendedor ? "Programá una visita o registrá una actividad." : "Consultá todo el equipo o elegí un responsable."}</p>
         </div>
         {esVendedor ? (
           <button className="btn btn-primary" onClick={() => seleccionar(null, "crear")}>
             Registrar actividad
           </button>
         ) : (
-          <div className="acciones-cabecera"><Link className="btn btn-primary" to="/prospectos?agendar=1">Agendar visita técnica</Link><Link className="btn btn-outline-primary" to="/agenda?llamadas=1">Llamadas de agentes</Link></div>
+          <div className="acciones-cabecera">
+            <Link className="btn btn-primary" to="/prospectos?agendar=1">Agendar visita técnica</Link>
+            <Link className="link-informe" to="/agenda?llamadas=1">Llamadas de agentes</Link>
+          </div>
         )}
       </header>
-      {esVendedor && (
-        <details className="detalle-secundario mb-3">
-          <summary>¿Actividad, contacto o cotización?</summary>
-          <p>
-            Agenda organiza lo que vas a hacer y registra lo que hiciste. No es
-            un paso obligatorio para crear un contacto.
-          </p>
-          <p>
-            Para agendar una visita no necesitás una cotización: elegí Registrar
-            actividad, Visita comercial y buscá el prospecto por nombre o
-            teléfono. Si todavía no existe,{" "}
-            <Link to="/prospectos?nuevo=1">cargá un prospecto</Link>. Si ya
-            existe, <Link to="/prospectos">buscá el prospecto</Link>.
-          </p>
-          <p>
-            Al finalizar una visita, indicá si se vendió y completá los datos
-            del resultado. Podés consultarlo en <Link to="/ventas">Ventas concretadas</Link>.
-            Las visitas coordinadas desde Cotizaciones ya figuran en Agenda.
-          </p>
-        </details>
-      )}
-      <section className="card">
+      <section className="card consulta-agenda">
         <div className="card-body">
           <div className="agenda-controles">
             {!esVendedor && (
               <label>
-                Responsable
+                <span className="visually-hidden">Responsable</span>
                 <select
                   className="form-select"
                   value={responsable}
@@ -1079,7 +1052,7 @@ function AgendaAutorizada({ gestion, perfil }) {
               </label>
             )}
             <label>
-              Fecha
+              <span className="visually-hidden">Fecha</span>
               <input
                 className="form-control"
                 type="date"
@@ -1091,47 +1064,25 @@ function AgendaAutorizada({ gestion, perfil }) {
                 }}
               />
             </label>
-            <label>
-              Vista
-              <select
-                className="form-select"
-                value={semanal ? "semana" : "dia"}
-                onChange={(e) =>
-                  cambiarContexto(() => setSemanal(e.target.value === "semana"))
-                }
-              >
-                <option value="dia">Día</option>
-                <option value="semana">Semana · Lunes a domingo</option>
-              </select>
-            </label>
+            <div className="vistas-listado periodo-agenda" role="group" aria-label="Vista de la agenda">
+              {[false,true].map(semana => <button key={String(semana)} aria-pressed={semanal===semana} onClick={()=>cambiarContexto(()=>setSemanal(semana))}>{semana?"Semana":"Día"}</button>)}
+            </div>
+            <div className="agenda-periodo" role="group" aria-label="Navegar por la agenda">
+              <button className="btn btn-outline-secondary"
+                onClick={() => cambiarContexto(() => setFecha(sumarDias(fecha, semanal ? -7 : -1)))}>
+                Anterior
+              </button>
+              <button className="btn btn-outline-secondary"
+                onClick={() => cambiarContexto(() => setFecha(fechaCordoba()))}>
+                Hoy
+              </button>
+              <button className="btn btn-outline-secondary"
+                onClick={() => cambiarContexto(() => setFecha(sumarDias(fecha, semanal ? 7 : 1)))}>
+                Siguiente
+              </button>
+            </div>
           </div>
-          <div className="agenda-periodo mt-3">
-            <button
-              className="btn btn-outline-secondary"
-              onClick={() =>
-                cambiarContexto(() =>
-                  setFecha(sumarDias(fecha, semanal ? -7 : -1)),
-                )
-              }
-            >
-              Anterior
-            </button>
-            <button
-              className="btn btn-outline-secondary"
-              onClick={() => cambiarContexto(() => setFecha(fechaCordoba()))}
-            >
-              Hoy
-            </button>
-            <button
-              className="btn btn-outline-secondary"
-              onClick={() =>
-                cambiarContexto(() =>
-                  setFecha(sumarDias(fecha, semanal ? 7 : 1)),
-                )
-              }
-            >
-              Siguiente
-            </button>
+          <div className="agenda-ayuda">
             <button
               className="btn btn-outline-primary"
               onClick={() => setRevision((r) => r + 1)}
@@ -1139,12 +1090,25 @@ function AgendaAutorizada({ gestion, perfil }) {
             >
               Actualizar
             </button>
-          </div>
-          <p className="small mt-3 mb-0" role="status">
-            {actualizacion && `Actualizada: ${mostrar(actualizacion)}`}
+          <PanelContextual texto="Guía de agenda" titulo="Agenda y recordatorios">
+            {esVendedor && <>
+          <p>
+            Agenda organiza lo que vas a hacer y registra lo que hiciste. No es
+            un paso obligatorio para crear un contacto.
           </p>
-          <details className="detalle-secundario mt-2">
-            <summary>Actualización y recordatorios</summary>
+          <p>
+            Para agendar una visita no necesitás una cotización: elegí Registrar
+            actividad, Visita comercial y buscá el prospecto por nombre o
+            teléfono. Si todavía no existe,{" "}
+            <Link to="/prospectos?nuevo=1">cargá un prospecto</Link>. Si ya
+            existe, <Link to="/prospectos">buscá el prospecto</Link>.
+          </p>
+          <p>
+            Al finalizar una visita, indicá si se vendió y completá los datos
+            del resultado. Podés consultarlo en <Link to="/ventas">Ventas concretadas</Link>.
+            Las visitas coordinadas desde Cotizaciones ya figuran en Agenda.
+          </p>
+            </>}
             <p>La agenda se comparte con administración. Las actividades declaradas no acreditan presencia ni ubicación.</p>
             <p className="small mt-3 mb-0">
               Actualización cada 30 segundos y al volver a la ventana.{" "}
@@ -1153,16 +1117,16 @@ function AgendaAutorizada({ gestion, perfil }) {
               Los recordatorios aparecen desde 30 minutos antes y hasta 24 horas
               después. No se envían avisos externos.
             </p>
-          </details>
+          </PanelContextual>
+          </div>
         </div>
       </section>
-      {errorPendientes?<p role="alert">{errorPendientes}</p>:anteriores.length>0&&<details className="card p-3 mb-3">
-        <summary>Pendientes de días anteriores ({anteriores.length})</summary>
+      {errorPendientes?<p role="alert">{errorPendientes}</p>:anteriores.length>0&&<PanelContextual clase="pendientes-anteriores" texto={`Pendientes de días anteriores (${anteriores.length})`} titulo="Pendientes de días anteriores">
         <ul className="mt-2 mb-0">{anteriores.map(a=><li key={a.id}>
           <Link to={"/agenda?id="+a.id}>{mostrar(a.fecha)} · {a.nombre}</Link> · {a.estado==="en_curso"?"Sin finalizar":"Sin inicio registrado"}
           {!esVendedor && " · "+(equipo.find(p=>p.id===a.persona)?.nombre||"Sin identificar")}
         </li>)}</ul>
-      </details>}
+      </PanelContextual>}
       {mensaje && (
         <p className="alert alert-info" role="status">
           {mensaje} {siguiente&&<Link to={siguiente.ruta}>{siguiente.texto}</Link>}

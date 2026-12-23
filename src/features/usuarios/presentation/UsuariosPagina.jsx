@@ -1,3 +1,4 @@
+import { PanelContextual } from "../../../shared/ui/PanelContextual.jsx";
 import { AccionListado } from "../../../shared/ui/AccionListado.jsx";
 import { Modal } from "../../../shared/ui/Modal.jsx";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -218,16 +219,15 @@ export function UsuariosPagina({ gestion }) {
             <label>Buscar por nombre, correo o rol
               <input className="form-control" type="search" value={busqueda} onChange={(e) => buscar(e.target.value)} />
             </label>
-            <button className="btn btn-outline-secondary" disabled={!busqueda} onClick={() => buscar("")}>Limpiar búsqueda</button>
-          </div>
-          <details className="detalle-secundario mb-3">
-            <summary>Permisos y eliminación de cuentas</summary>
+          {busqueda && <button className="limpiar-seleccion" onClick={() => buscar("")}>Limpiar búsqueda</button>}
+          <PanelContextual texto="Permisos" titulo="Permisos y eliminación de cuentas">
             <p className="text-muted small">
               Desactivar conserva la cuenta y su historial. Eliminar solo está
               permitido sin actividad comercial ni vínculos con otras cuentas.
               No podés retirar tu propio acceso.
             </p>
-          </details>
+          </PanelContextual>
+          </div>
           {seleccion && (
             <Modal
               titulo="Administrar cuenta"
@@ -286,13 +286,15 @@ export function UsuariosPagina({ gestion }) {
                             DEMO · retiro mediante limpieza del lote
                           </small>
                         ) : (
-                          <div className="acciones-registro">
+                      <div className="acciones-registro">
+                        <AccionListado texto="Editar" etiqueta={`Editar: ${cuenta.nombre}`} disabled={guardando || !!seleccion}
+                         onClick={()=>{cambiarError(""); cambiarAviso(""); cambiarSeleccion({cuenta, accion:"editar"});}} />
+                        <PanelContextual acciones titulo={cuenta.nombre}>
                             {[
                               [
                                 cuenta.activo ? "desactivar" : "reactivar",
                                 cuenta.activo ? "Desactivar" : "Reactivar",
                               ],
-                              ["editar", "Editar"],
                               ["eliminar", "Eliminar"],
                             ].map(([accion, etiqueta]) => (
                               <AccionListado
@@ -312,7 +314,8 @@ export function UsuariosPagina({ gestion }) {
                                 }}
                               />
                             ))}
-                          </div>
+                        </PanelContextual>
+                      </div>
                         )}
                       </td>
                     </tr>

@@ -1,23 +1,30 @@
-import { useId, useState } from "react";
+import { Children, useId, useState } from "react";
 
-// La búsqueda queda siempre a mano. En pantallas angostas se pliegan los filtros secundarios.
-export function FiltrosListado({ busqueda, activos, children }) {
+export function FiltrosListado({ busqueda, activos, children, limpiar }) {
   const [abierto, mostrar] = useState(false);
   const id = useId();
   return (
-    <div className="filtros-listado">
+    <div className="filtros-listado filtros-plegables">
       {busqueda}
-      <button
-        type="button"
-        className="btn btn-outline-primary alternar-filtros"
-        aria-expanded={abierto}
-        aria-controls={id}
-        onClick={() => mostrar(!abierto)}
-      >
-        {abierto ? "Ocultar" : "Filtros"}
-        {activos ? ` (${activos})` : ""}
-      </button>
-      <div id={id} className={"filtros-extra" + (abierto ? " visibles" : "")}>
+      {Children.toArray(children).length > 0 && (
+        <button
+          type="button"
+          className="btn btn-outline-primary alternar-filtros"
+          aria-expanded={abierto}
+          aria-controls={id}
+          onClick={() => mostrar(!abierto)}
+        >
+          <i aria-hidden="true" className="bi bi-sliders" />
+          {abierto ? "Ocultar" : "Filtros"}
+          {activos ? ` (${activos})` : ""}
+        </button>
+      )}
+      {activos > 0 && limpiar && (
+        <button type="button" className="limpiar-seleccion" onClick={limpiar}>
+          Limpiar filtros
+        </button>
+      )}
+      <div id={id} className="filtros-extra" hidden={!abierto}>
         {children}
       </div>
     </div>

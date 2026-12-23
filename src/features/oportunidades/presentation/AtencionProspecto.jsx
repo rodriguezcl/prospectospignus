@@ -4,6 +4,7 @@ import { Modal } from "../../../shared/ui/Modal.jsx";
 import { RegistrarContacto } from "./RegistrarContacto.jsx";
 export function AtencionProspecto({
   atencion,
+  compacta = false,
   perfil,
   gestion,
   actualizada,
@@ -95,7 +96,7 @@ export function AtencionProspecto({
     }
   }
   return (
-    <div className="atencion-prospecto">
+    <div className={"atencion-prospecto" + (compacta ? " atencion-breve" : "")} data-asignado={!!atencion.vendedor_id}>
       {puedeLiberar ? (
         <button
           type="button"
@@ -106,10 +107,10 @@ export function AtencionProspecto({
             modal.current.showModal();
           }}
         >
-          {estado}
+          {compacta ? atencion.vendedor_nombre + (mio ? " (vos)" : "") : estado}
         </button>
       ) : (
-        <p className="mb-0 small">{estado}</p>
+        <p className="mb-0 small">{compacta ? atencion.vendedor_id ? atencion.vendedor_nombre : visitas.length ? "Sin vendedor" : "Disponible" : estado}</p>
       )}
       {visitas.length > 0 && (
         <small className="w-100">
@@ -130,7 +131,7 @@ export function AtencionProspecto({
             onClick={abrirAsignacion}
           />
         )}
-      {nombreProspecto &&
+      {!compacta && nombreProspecto &&
         atencion.vendedor_id &&
         (mio || perfil.rol === "administrador") && (
           <button

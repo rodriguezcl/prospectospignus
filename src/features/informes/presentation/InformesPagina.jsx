@@ -1,3 +1,4 @@
+import { PanelContextual } from "../../../shared/ui/PanelContextual.jsx";
 import { Modal } from "../../../shared/ui/Modal.jsx";
 import { ordenarAlfabeticamente } from "../../../shared/ui/ordenAlfabetico.js";
 import { useEffect, useState } from "react";
@@ -203,21 +204,16 @@ export function PanelRendimiento({
         <p role="status">Cargando rendimiento…</p>
       ) : (
         <>
-          {admin && !individual && (
-            <h2 className="h5">Total empresa · {mes}</h2>
-          )}
+          {!compacto && admin && <h2 className="h5">Total empresa · {mes}</h2>}
           {desglose && (
-            <p>
-              Ventas directas en Agenda · {desglose.agenda} · Con negociación ·{" "}
-              {desglose.negociacion} · Abono mensual informado ·{" "}
-              {desglose.mensual == null ? "—" : dinero(desglose.mensual)}
-            </p>
+            <div className="desglose-ventas">
+              <span>Ventas directas en Agenda <strong>{desglose.agenda}</strong></span>
+              <span>Con negociación <strong>{desglose.negociacion}</strong></span>
+              <span>Abono mensual informado <strong>{desglose.mensual == null ? "—" : dinero(desglose.mensual)}</strong></span>
+            </div>
           )}
-          {realizadas && (
-            <details className="mb-3">
-              <summary>
-                Visitas realizadas en el mes · {realizadas.length} actividades
-              </summary>
+          {realizadas && realizadas.length > 0 && (
+            <PanelContextual texto={`Visitas realizadas (${realizadas.length})`} titulo="Visitas realizadas en el mes">
               <p>
                 Por fecha de ejecución, incluidas revisitas. Comerciales ·{" "}
                 {realizadas.filter((a) => a.tipo === "visita").length} ·
@@ -243,7 +239,7 @@ export function PanelRendimiento({
                   </li>
                 ))}
               </ul>
-            </details>
+            </PanelContextual>
           )}
           <div className="rendimiento-tarjetas">
             <div className="card card-body">
@@ -274,21 +270,10 @@ export function PanelRendimiento({
             </div>
           </div>
           {compacto && admin ? (
-            <p>
-              <Link to={`/informes?mes=${mes}`}>
-                Comparar ventas, conversión y tickets →
-              </Link>
-            </p>
+            <Link className="link-informe" to={`/informes?mes=${mes}`}>Ver informe completo →</Link>
           ) : (
-            <details
-              className="detalle-secundario"
-              open={compacto ? undefined : true}
-            >
-              <summary>
-                {compacto
-                  ? "Mis resultados y tickets en detalle"
-                  : "Comparativas y detalle del equipo"}
-              </summary>
+            <section className="comparativas">
+             <h2 className="h5">{compacto ? "Mis resultados y tickets" : "Comparativas y detalle del equipo"}</h2>
               <GraficosRendimiento filas={comparables} seleccionar={abrir} />
               <div className="table-responsive">
                 <table className="table">
@@ -357,10 +342,9 @@ export function PanelRendimiento({
                   ciclo: {datos.empresa.sin_visita}.
                 </p>
               )}
-            </details>
+            </section>
           )}
-          <details className="detalle-secundario">
-            <summary>Criterios y cobertura de estos indicadores</summary>
+          <PanelContextual texto="Cómo se calcula" titulo="Criterios y cobertura de estos indicadores">
             <p>
               Ventas: mes del cierre en Córdoba (o mes histórico confirmado).
               Importes finales con IVA, luego de bonificaciones y descuento de
@@ -392,7 +376,7 @@ export function PanelRendimiento({
               . El comparador de rol filtra gráficos y tabla, no los totales
               generales.
             </p>
-          </details>
+          </PanelContextual>
         </>
       )}
       {seleccion && (
