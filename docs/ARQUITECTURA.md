@@ -218,7 +218,7 @@ La integración usa un trigger transaccional sobre eventos comerciales nuevos: c
 
 Recordatorios calculados para programaciones propias desde 30 minutos antes hasta 24 horas después; confirmación de lectura por actividad/versión. `app` agrega este puerto a la campana. Consultas cada 30 segundos y al recuperar foco, sin push externo, cron ni seguimiento en segundo plano. Una reprogramación produce una versión o actividad nueva; leer no finaliza. Errores de migración pendiente son explícitos.
 
-Días en Córdoba, rangos semanales de siete días, intervalos sin duplicación en medianoche. La franja 08:00–17:00 es referencial. Vista ordenada, no escala de duración; actividades entre días aparecen en cada día que abarcan y no se suman como actividades distintas en métricas comerciales. No se computan horas trabajadas a partir de duración declarada. La aplicación mantiene el formulario abierto sin sobrescribirlo durante el refresco; un cambio concurrente se rechaza por versión.
+Días en Córdoba, rangos semanales de siete días, intervalos sin duplicación en medianoche. La franja 08:00–17:00 es referencial. Las visitas comerciales y técnicas realizadas aparecen una sola vez, el día del inicio real (o previsto si falta el real), aunque se cierren después. El cierre actualiza el turno por identificador y versión. Al registrar una visita ya realizada se pueden recuperar turnos pendientes del contacto o la negociación. Las demás actividades entre días aparecen en cada día que abarcan y cuentan una sola vez en métricas comerciales. No se computan horas trabajadas a partir de duración declarada. La aplicación conserva el formulario abierto durante el refresco y rechaza cambios concurrentes por versión.
 
 
 ## Cuotas iguales (027, 03-10-2026)

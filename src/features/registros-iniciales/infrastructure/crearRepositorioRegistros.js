@@ -1,3 +1,5 @@
+import { instanteCordoba } from "../../../shared/domain/fechaCordoba.js";
+
 const campos =
   "id,nombre,telefono,correo,ubicacion,ubicacion_comercial,observaciones,origen,responsable_id,creado_por,creado_en,actualizado_en,version,lote_demostracion";
 function comprobar(error) {
@@ -127,7 +129,9 @@ export function crearRepositorioRegistros(cliente) {
     async listar({
       pagina = 0,
       busqueda = "",
-      origen = "",
+      origenes = [],
+      desde = "",
+      hasta = "",
       autor = "", atendido = "", situacion = "",
       ubicacion_comercial = "",
     } = {}) {
@@ -146,7 +150,17 @@ export function crearRepositorioRegistros(cliente) {
           "ubicacion_comercial",
           ubicacion_comercial === "sin_clasificar" ? "" : ubicacion_comercial,
         );
-      if (origen) consulta = consulta.eq("origen", origen);
+      if (origenes.length) consulta = consulta.in("origen", origenes);
+      if (desde && hasta && desde > hasta)
+        throw new Error("La fecha de inicio debe ser anterior o igual a la fecha de fin.");
+      const inicioDia = (dia) => instanteCordoba(dia + "T00:00");
+      if (desde) consulta = consulta.gte("creado_en", inicioDia(desde));
+      if (hasta) {
+        // El límite exclusivo incluye las fracciones de segundo del último día.
+        const siguiente = new Date(inicioDia(hasta));
+        siguiente.setUTCDate(siguiente.getUTCDate() + 1);
+        consulta = consulta.lt("creado_en", siguiente.toISOString());
+      }
       if (autor) consulta = consulta.eq("creado_por", autor);
       const { data, count, error } = await consulta
         .order("nombre")

@@ -39,16 +39,35 @@ export function finActividad(a) {
   // Un inicio sin cierre no acredita trabajo en todos los días posteriores.
   return a.fin_real || a.inicio_real || a.fin_previsto || a.inicio_previsto;
 }
+export function visitasPendientesDe(pendientes, vinculo, tipoVinculo) {
+  if (!vinculo || !["prospecto", "negociacion"].includes(tipoVinculo)) return [];
+  const campo = tipoVinculo === "prospecto" ? "registro" : "caso";
+  return pendientes.filter((p) =>
+    p[campo] === vinculo && ["visita", "visita_tecnica"].includes(p.tipo) &&
+    ["programada", "en_curso"].includes(p.estado)
+  );
+}
 export function actividadesDelDia(filas, dia, ahora = new Date()) {
   const desde = new Date(`${dia}T00:00:00-03:00`).getTime(),
     hasta = new Date(`${sumarDias(dia, 1)}T00:00:00-03:00`).getTime();
-  return filas
-    .filter(
-      (a) =>
-        new Date(inicioActividad(a)).getTime() < hasta &&
-        (new Date(finActividad(a, ahora)).getTime() > desde ||
-          new Date(inicioActividad(a)).getTime() >= desde),
-    )
+  // Si dos páginas se solapan durante un cambio, la versión más reciente
+  // reemplaza la anterior. Dos turnos con el mismo contacto siguen siendo distintos.
+  const porId = new Map();
+  for (const fila of filas) {
+    const anterior = porId.get(fila.id);
+    if (!anterior || (fila.version ?? 0) >= (anterior.version ?? 0))
+      porId.set(fila.id, fila);
+  }
+  return [...porId.values()]
+    .filter((a) => {
+      const inicio = Date.parse(inicioActividad(a));
+      if (inicio >= hasta) return false;
+      // Una visita cerrada pertenece al día de su inicio real, incluso si
+      // se declara el fin días después. Conservar ambos horarios en el detalle.
+      if (a.estado === "realizada" && ["visita", "visita_tecnica"].includes(a.tipo))
+        return inicio >= desde;
+      return inicio >= desde || Date.parse(finActividad(a, ahora)) > desde;
+    })
     .sort(
       (a, b) =>
         new Date(inicioActividad(a)) - new Date(inicioActividad(b)) ||

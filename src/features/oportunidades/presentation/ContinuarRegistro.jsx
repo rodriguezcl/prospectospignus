@@ -199,7 +199,7 @@ export function AccionesNegociaciones({
         </>
       )}
       {(!agrupar || !accesibles.length) && nueva}
-      {agrupar ? (
+      {perfil.rol === "agente" && extras ? extras : agrupar ? (
         <PanelContextual acciones titulo={registro.nombre}>
           {accesibles.length > 0 && nueva}
           {botonContacto}

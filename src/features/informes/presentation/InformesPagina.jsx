@@ -276,7 +276,7 @@ export function PanelRendimiento({
              <h2 className="h5">{compacto ? "Mis resultados y tickets" : "Comparativas y detalle del equipo"}</h2>
               <GraficosRendimiento filas={comparables} seleccionar={abrir} />
               <div className="table-responsive">
-                <table className="table">
+                <table className="table tabla-adaptable">
                   <caption>
                     Detalle por persona. Ventas por mes de cierre; visitas por
                     primera visita del ciclo.
@@ -287,17 +287,17 @@ export function PanelRendimiento({
                       <th>Ventas</th>
                       <th>Casos visitados</th>
                       <th>Origen de visitas</th>
-                      <th>Resultado de la cohorte visitada</th>
+                      <th>Resultado de los casos visitados</th>
                     </tr>
                   </thead>
                   <tbody>
                     {ordenarAlfabeticamente(comparables).map((f) => (
                       <tr key={f.id}>
-                        <td>
+                        <td data-label="Persona">
                           {f.nombre}
                           <small className="d-block">{f.rol}</small>
                         </td>
-                        <td>
+                        <td data-label="Ventas">
                           <button
                             className="btn btn-outline-primary btn-sm"
                             onClick={() => abrir(f, "ventas")}
@@ -309,7 +309,7 @@ export function PanelRendimiento({
                             importe / {f.desconocidas} no informado
                           </small>
                         </td>
-                        <td>
+                        <td data-label="Casos visitados">
                           <button
                             className="btn btn-outline-primary btn-sm"
                             onClick={() => abrir(f, "visitas")}
@@ -317,11 +317,11 @@ export function PanelRendimiento({
                             {f.visitados} · Ver casos
                           </button>
                         </td>
-                        <td>
+                        <td data-label="Origen de visitas">
                           {f.propios} propios · {f.asignados} asignados ·{" "}
                           {f.sin_identificar} sin identificar
                         </td>
-                        <td>
+                        <td data-label="Resultado de los casos visitados">
                           {f.directos} cierres propios · {f.recuperados}{" "}
                           recuperados por otro · {f.derivados} derivados ·{" "}
                           {f.pendientes} abiertos

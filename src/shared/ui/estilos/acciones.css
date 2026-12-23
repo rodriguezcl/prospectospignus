@@ -87,7 +87,7 @@
 .cabecera-tarea .btn,
 .agenda-periodo .btn,
 .filtros-listado .btn,
-.filtros-listado :is(input, select) {
+.filtros-listado :is(input:not(.form-check-input), select, button.form-select) {
   min-height: 2.75rem;
 }
 .vistas-listado {
@@ -129,8 +129,20 @@
 .filtros-listado label {
   margin-bottom: 0;
 }
-.filtros-listado :is(select, input) {
+.filtros-listado :is(input:not(.form-check-input), select, button.form-select) {
   margin-top: 0.4rem;
+}
+.filtros-listado label:has(> .form-check-input) {
+  min-height: 2.75rem;
+  cursor: pointer;
+}
+.filtros-listado .form-check-input {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+.filtros-listado .form-check-input:checked {
+  background-color: var(--pignus-primario);
+  border-color: var(--pignus-primario);
 }
 .tabla-adaptable .acciones-comerciales {
   padding: 0;

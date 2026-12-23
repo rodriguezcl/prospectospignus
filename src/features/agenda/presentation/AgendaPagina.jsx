@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
 import {
   actividadesDelDia,
+  visitasPendientesDe,
   diasVista,
   estadosActividad,
   estadoVisible,
@@ -38,13 +39,13 @@ const hora = (valor) =>
     hourCycle: "h23",
   }).format(new Date(valor));
 
-export function FormularioActividad({ seleccion, guardar, cerrar, gestion }) {
+export function FormularioActividad({ seleccion, guardar, cerrar, gestion, finalizarExistente }) {
   const { actividad: a, accion } = seleccion;
   const [tipo, setTipo] = useState(a?.tipo || "visita");
   const [consultandoCasos,consultarCasos]=useState(false);
   const visita = ["visita", "visita_tecnica"].includes(tipo);
-  const inicioAnterior = accion === "finalizar" && a?.inicio_real &&
-    fechaCordoba(a.inicio_real) < fechaCordoba();
+  const inicioAnterior = accion === "finalizar" && inicioActividad(a) &&
+    fechaCordoba(inicioActividad(a)) < fechaCordoba();
   const [finAhora, setFinAhora] = useState(accion === "finalizar" && !!a?.inicio_real && !inicioAnterior);
   const [modo, setModo] = useState(a?.estado || "programada");
   const [ocupado, setOcupado] = useState(false),
@@ -72,6 +73,40 @@ export function FormularioActividad({ seleccion, guardar, cerrar, gestion }) {
   const realizadas =
     ["finalizar", "corregir"].includes(accion) ||
     (accion === "crear" && modo === "realizada");
+  const comprobarTurnos = accion === "crear" && realizadas && visita && conProspecto && !!vinculo;
+  const claveVinculo = comprobarTurnos ? tipoVinculo + "/" + vinculo : "";
+  const [revisionTurnos, revisar] = useState(0);
+  const [consulta, setConsulta] = useState(null);
+  const consultaActual = consulta?.clave === claveVinculo ? consulta : null;
+  const requiereElegir = comprobarTurnos && (!consultaActual ||
+    consultaActual.error || (consultaActual.turnos.length && !consultaActual.distinta));
+  useEffect(() => {
+    setConsulta(null);
+    if (!comprobarTurnos) return;
+    let vigente = true;
+    gestion.pendientes().then(pendientes => {
+      if (vigente) setConsulta({ clave: claveVinculo, turnos: visitasPendientesDe(pendientes, vinculo, tipoVinculo) });
+    }).catch(() => {
+      if (vigente) setConsulta({ clave: claveVinculo, error: true, turnos: [] });
+    });
+    return () => { vigente = false; };
+  }, [gestion, comprobarTurnos, claveVinculo, vinculo, tipoVinculo, revisionTurnos]);
+
+  async function cerrarTurno(id) {
+    setOcupado(true);
+    try {
+      const turno = await gestion.actividad(id);
+      if (!turno || !["programada", "en_curso"].includes(turno.estado) ||
+          !consultaActual.turnos.some(t => t.id === turno.id && t.version === turno.version))
+        throw new Error("El turno cambió. Volvé a consultar la agenda.");
+      finalizarExistente(turno);
+    } catch (e) {
+      setError(e.message);
+      revisar(n => n + 1);
+    } finally {
+      setOcupado(false);
+    }
+  }
   async function buscar() {
     setBuscando(true);
     setError("");
@@ -86,7 +121,7 @@ export function FormularioActividad({ seleccion, guardar, cerrar, gestion }) {
   }
   async function enviar(e) {
     e.preventDefault();
-    if (ocupado || consultandoCasos) return;
+    if (ocupado || consultandoCasos || requiereElegir) return;
     setOcupado(true);
     setError("");
     try {
@@ -140,7 +175,7 @@ export function FormularioActividad({ seleccion, guardar, cerrar, gestion }) {
     editar: "Editar o reprogramar",
     iniciar: "Iniciar actividad ahora",
     adelantar: "Adelantar visita",
-    finalizar: "Registrar finalización",
+    finalizar: visita ? "Finalizar visita" : "Finalizar actividad",
     corregir: "Corregir actividad realizada",
     cancelar: "Cancelar actividad",
   };
@@ -360,7 +395,7 @@ export function FormularioActividad({ seleccion, guardar, cerrar, gestion }) {
                       </>
                     )
                   )}
-                  {conProspecto && (
+                  {conProspecto && modo === "programada" && (
                     <p className="small text-muted mt-2">
                       {tipoVinculo === "prospecto" &&
                         "Al agendar sobre un prospecto disponible, queda reservado para vos. "}
@@ -408,7 +443,27 @@ export function FormularioActividad({ seleccion, guardar, cerrar, gestion }) {
                 </label>
               </>
             )}
-            {realizadas && (
+            {requiereElegir ? (
+              <section className="border rounded p-3 mb-3">
+                {!consultaActual ? <p role="status">Buscando visitas pendientes…</p>
+                  : consultaActual.error ? <>
+                    <p role="alert">No pudimos verificar si ya hay una visita.</p>
+                    <button type="button" className="btn btn-outline-primary" onClick={() => revisar(n => n + 1)}>Reintentar</button>
+                  </> : <>
+                    <h3 className="h5">Visitas pendientes</h3>
+                    <p>Elegí el turno que querés finalizar para conservar su historial.</p>
+                    {consultaActual.turnos.map(t => (
+                      <div key={t.id} className="d-flex flex-wrap align-items-center gap-2 mb-2">
+                        <span>{t.nombre} · {mostrar(t.fecha)} · {estadosActividad[t.estado]}</span>
+                        <button type="button" className="btn btn-primary" onClick={() => cerrarTurno(t.id)}>Finalizar esta visita</button>
+                      </div>
+                    ))}
+                    <button type="button" className="btn btn-link" onClick={() => setConsulta({ ...consultaActual, distinta: true })}>
+                      Registrar otra visita distinta
+                    </button>
+                  </>}
+              </section>
+            ) : realizadas && (
               <>
                 <div className="row">
                   <label className="col-md-6 mb-3">
@@ -445,7 +500,7 @@ export function FormularioActividad({ seleccion, guardar, cerrar, gestion }) {
                     )}
                   </div>
                 </div>
-                {inicioAnterior && <p className="small">La visita empezó otro día. Indicá cuándo terminó realmente.</p>}
+                {inicioAnterior && <p className="small">El turno es de otro día. Verificá el inicio e indicá cuándo terminó realmente.</p>}
                 {visita && accion !== "corregir" ? <ResultadoVisita consultar={consultarCasos} gestion={gestion} registro={tipoVinculo === "prospecto" ? vinculo : null} /> : (
                 <>
                 <label className="d-block mb-3">
@@ -498,14 +553,14 @@ export function FormularioActividad({ seleccion, guardar, cerrar, gestion }) {
               </p>
             )}
             <div className="acciones-registro pie-acciones">
-              <button disabled={consultandoCasos} className={accion === "cancelar" ? "btn btn-danger" : "btn btn-primary"} type="submit">
+              {!requiereElegir && <button disabled={consultandoCasos} className={accion === "cancelar" ? "btn btn-danger" : "btn btn-primary"} type="submit">
                 {ocupado ? "Guardando…" : accion === "adelantar" ? "Adelantar visita"
                   : accion === "cancelar" ? "Confirmar cancelación"
                   : accion === "iniciar" ? "Iniciar ahora"
                   : accion === "finalizar" ? (visita ? "Finalizar visita" : "Finalizar actividad")
                   : accion === "crear" && visita && modo === "programada" ? "Agendar visita"
                   : "Guardar actividad"}
-              </button>
+              </button>}
               <button
                 className="btn btn-outline-secondary"
                 type="button"
@@ -553,6 +608,9 @@ export function TimelineDia({
     }
     if ((propia || visita) && ["programada", "en_curso"].includes(a.estado))
       pasos.push(["finalizar", "Finalizar"]);
+    if (a.estado === "programada" && ["visita", "visita_tecnica"].includes(a.tipo) &&
+        new Date(a.fin_previsto || a.inicio_previsto) < ahora && pasos.length > 1)
+      pasos.reverse();
     return pasos.map(([accion, texto]) => (
       <button key={accion} className="btn btn-primary btn-sm"
         onClick={() => seleccionar(a, accion)}>
@@ -658,7 +716,9 @@ export function TimelineDia({
                       : tiposActividad[n.actividad.tipo]} ·{" "}
                     {franjaActividad(n.actividad, dia, ahora)}
                   </p>
-                    {n.actividad.fin_previsto && <small>Hasta las {hora(n.actividad.fin_previsto)} (previsto)</small>}
+                    {n.actividad.fin_real
+                      ? <small>Finalizó el {mostrar(n.actividad.fin_real)}</small>
+                      : n.actividad.fin_previsto && <small>Hasta las {hora(n.actividad.fin_previsto)} (previsto)</small>}
                   {n.actividad.nota && (
                     <p className="agenda-texto">{n.actividad.nota}</p>
                   )}
@@ -988,7 +1048,11 @@ function AgendaAutorizada({ gestion, perfil }) {
     setMensaje("");
   }
   async function guardar(entrada) {
-    await gestion.guardar(entrada);
+    const idGuardado = await gestion.guardar(entrada);
+    if (entrada.accion === "finalizar") {
+      if (idGuardado !== entrada.id) throw new Error("No se confirmó el cierre de esta actividad. Actualizá la agenda.");
+      setPendientes(lista => lista.filter(t => t.id !== entrada.id));
+    }
     const tarea=seleccion?.actividad;
     const caso=tarea?.oportunidad_id||entrada.datos.oportunidad_id;
     const contacto=tarea?.registro_id||entrada.datos.registro_id;
@@ -1142,6 +1206,7 @@ function AgendaAutorizada({ gestion, perfil }) {
           key={`${seleccion.actividad?.id || "nueva"}-${seleccion.accion}`}
           seleccion={seleccion}
           gestion={gestion}
+          finalizarExistente={turno => seleccionar(turno, "finalizar")}
           guardar={guardar}
           cerrar={() => setSeleccion(null)}
         />

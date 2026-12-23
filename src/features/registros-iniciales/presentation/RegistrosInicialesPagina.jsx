@@ -15,7 +15,45 @@ import { IconoAccion } from "../../../shared/ui/IconoAccion.jsx";
 import { VisitaInicial } from "./VisitaInicial.jsx";
 import { VisitaTecnica } from "./VisitaTecnica.jsx";
 
-const sinFiltros = { pagina: 0, busqueda: "", origen: "", autor: "", atendido:"", situacion:"", ubicacion_comercial: "" };
+const adicionales = { origenes: [], desde: "", hasta: "", autor: "", atendido: "", situacion: "" };
+const sinFiltros = { pagina: 0, busqueda: "", ubicacion_comercial: "", ...adicionales };
+
+function FiltroOrigen({ opciones, valor, aplicar }) {
+  const [seleccion, elegir] = useState(null);
+  const nombres = opciones.filter((o) => valor.includes(o.codigo)).map((o) => o.nombre);
+  return (
+    <div>
+      <label htmlFor="filtrar-origen" className="form-label">Origen</label>
+      <button type="button" id="filtrar-origen" className="form-select text-start text-truncate"
+        aria-haspopup="dialog" onClick={() => elegir(valor)}>
+        {nombres.length > 1 ? nombres.length + " orígenes" : nombres[0] || "Todos"}
+      </button>
+      {seleccion && (
+        <Modal titulo="Filtrar por origen" cerrar={() => elegir(null)}>
+          <p>Elegí uno o varios orígenes. Sin selección se muestran todos.</p>
+          <div className="row g-2">
+            {opciones.map(({ codigo, nombre }) => (
+              <label key={codigo} className="col-sm-6 d-flex gap-2 align-items-center py-2">
+                <input type="checkbox" name="origen" className="form-check-input m-0 flex-shrink-0"
+                  value={codigo} checked={seleccion.includes(codigo)}
+                  onChange={e => elegir(e.target.checked ? [...seleccion, codigo] : seleccion.filter(v => v !== codigo))} />
+                {nombre}
+              </label>
+            ))}
+          </div>
+          <div className="acciones-registro pie-acciones">
+            <button type="button" className="btn btn-primary" onClick={() => {
+              aplicar(seleccion);
+              elegir(null);
+            }}>Aplicar</button>
+            <button type="button" className="btn btn-outline-secondary" disabled={!seleccion.length}
+              onClick={() => elegir([])}>Quitar selección</button>
+          </div>
+        </Modal>
+      )}
+    </div>
+  );
+}
 const fecha = (valor) =>
   new Intl.DateTimeFormat("es-AR", {
     dateStyle: "short",
@@ -34,7 +72,7 @@ export function RegistrosInicialesPagina({
   const vendedor = perfil?.rol === "vendedor";
   const contacto = parametros.get("contacto");
   const agendar = administrador && parametros.get("agendar") === "1";
-  const retorno = contacto ? { contacto } : agendar ? { agendar: "1" } : {};
+  const retorno = { ...(contacto && { contacto }), ...(agendar && { agendar: "1" }) };
   const [catalogos, cambiarCatalogos] = useState({
     origenes: [],
     perfiles: [],
@@ -42,6 +80,8 @@ export function RegistrosInicialesPagina({
   const [lista, cambiarLista] = useState({ registros: [], total: 0 });
   const [filtros, cambiarFiltros] = useState(sinFiltros);
   const [texto, escribir] = useState("");
+  const intervaloInvalido = !contacto && filtros.desde && filtros.hasta && filtros.desde > filtros.hasta;
+  const filtrar = (cambios) => cambiarFiltros(f => ({ ...f, ...cambios, pagina: 0 }));
   useEffect(() => {
     if (texto === filtros.busqueda) return;
     const espera = setTimeout(() => cambiarFiltros((f) => ({ ...f, pagina: 0, busqueda: texto })), 300);
@@ -123,7 +163,7 @@ export function RegistrosInicialesPagina({
             : Promise.resolve(null),
           contacto
             ? gestion.obtener(contacto).then((r) => ({ registros: [r], total: 1 }))
-            : gestion.listar(filtros),
+              : intervaloInvalido ? { registros: [], total: 0 } : gestion.listar(filtros),
         ]);
         if (actual !== turno.current) return;
         cambiarCatalogos(catalogo);
@@ -190,7 +230,7 @@ export function RegistrosInicialesPagina({
             : perfil.rol==="vendedor" ? "Prospecto guardado a tu cargo. Podés agendar una visita o preparar una cotización." : perfil.rol === "agente" ? "Prospecto guardado. Quedó disponible para los vendedores activos con un aviso en la campana." : "Prospecto guardado.",
       );
       marcarModificado(false);
-      cambiarParametros(detalle.version ? retorno : { contacto: detalle.id }, { replace: true });
+      cambiarParametros(detalle.version ? retorno : { ...retorno, contacto: detalle.id }, { replace: true });
       actualizar((v) => v + 1);
     } catch (fallo) {
       if (actual === turno.current) cambiarError(fallo.message);
@@ -203,7 +243,7 @@ export function RegistrosInicialesPagina({
     escribir("");
     cambiarFiltros(sinFiltros);
     cambiarAviso("");
-    if (contacto) cambiarParametros({});
+    if (contacto) cambiarParametros(agendar ? { agendar: "1" } : {});
   }
   function celdas(r, { atencion, acciones, visita } = {}) {
     const tecnica = administrador && !r.lote_demostracion && (
@@ -346,7 +386,7 @@ export function RegistrosInicialesPagina({
       {aviso && (
         <div className="alert alert-success" role="status">
           {aviso}
-          {visitaGuardada && perfil.rol === "administrador" && (
+          {visitaGuardada && (administrador || vendedor) && (
             <Link
               className="alert-link d-inline-block ms-2"
               to={`/agenda?id=${visitaGuardada}`}
@@ -612,8 +652,8 @@ export function RegistrosInicialesPagina({
                 }))
               }
             />
-            <FiltrosListado limpiar={()=>cambiarFiltros(f=>({...f, pagina:0, origen:"",autor:"",atendido:"",situacion:""}))}
-              activos={[filtros.origen, filtros.autor, filtros.atendido, filtros.situacion].filter(Boolean).length}
+            <FiltrosListado limpiar={() => filtrar(adicionales)}
+              activos={[filtros.origenes.length, filtros.desde || filtros.hasta, filtros.autor, filtros.atendido, filtros.situacion].filter(Boolean).length}
               busqueda={
               <div>
                 <label htmlFor="buscar-registros" className="visually-hidden">
@@ -642,25 +682,8 @@ export function RegistrosInicialesPagina({
                 <option value="venta">Vendidos</option>
               </select>
             </label>}
-              <div>
-                <label htmlFor="filtrar-origen" className="form-label">
-                  Origen
-                </label>
-                <select
-                  id="filtrar-origen"
-                  name="origen"
-                  className="form-select"
-                  value={filtros.origen}
-                  onChange={(e) => cambiarFiltros({ ...filtros, pagina: 0, origen: e.target.value })}
-                >
-                  <option value="">Todos</option>
-                  {catalogos.origenes.map((o) => (
-                    <option key={o.codigo} value={o.codigo}>
-                      {o.nombre}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              <FiltroOrigen opciones={catalogos.origenes} valor={filtros.origenes}
+                aplicar={origenes => filtrar({ origenes })} />
               <div>
                 <label htmlFor="filtrar-autor" className="form-label">
                   Cargado por
@@ -685,10 +708,34 @@ export function RegistrosInicialesPagina({
                  <option value="">Todos</option><option value="libres">Sin vendedor</option>
                  {catalogos.perfiles.map(p=><option value={p.id} key={p.id}>{p.nombre}</option>)}
                 </select></label>}
+              <fieldset className="w-100">
+                <legend className="fs-6 fw-semibold mb-1">Fecha de creación del prospecto</legend>
+                <div className="row g-2">
+                  <label className="col-sm-6 col-xl-3">Desde
+                    <input type="date" className="form-control" name="desde"
+                      value={filtros.desde} max={filtros.hasta || undefined}
+                      onChange={e => filtrar({ desde: e.target.value })} />
+                  </label>
+                  <label className="col-sm-6 col-xl-3">Hasta
+                    <input type="date" className="form-control" name="hasta"
+                      value={filtros.hasta} min={filtros.desde || undefined}
+                      onChange={e => filtrar({ hasta: e.target.value })} />
+                  </label>
+                </div>
+              </fieldset>
             </FiltrosListado>
+            {(filtros.origenes.length > 0 || filtros.desde || filtros.hasta) && (
+              <p className="small text-muted mb-2">
+                {[
+                  catalogos.origenes.filter(o => filtros.origenes.includes(o.codigo)).map(o => o.nombre).join(", "),
+                  filtros.desde && "Creado desde el " + filtros.desde.split("-").reverse().join("/"),
+                  filtros.hasta && "Hasta el " + filtros.hasta.split("-").reverse().join("/"),
+                ].filter(Boolean).join(" · ")}
+              </p>
+            )}
             </>}
-            {!cargando && <p role="status">{lista.total} {lista.total === 1 ? "prospecto" : "prospectos"}</p>}
-            {!lista.registros.length ? (
+            {!cargando && !intervaloInvalido && <p role="status">{lista.total} {lista.total === 1 ? "prospecto" : "prospectos"}</p>}
+            {intervaloInvalido ? <p role="alert">La fecha «Desde» debe ser anterior o igual a «Hasta».</p> : !lista.registros.length ? (
               !cargando && <p>No encontramos prospectos. Probá otro nombre o limpiá los filtros.</p>
             ) : (
               <div className="table-responsive" inert={cargando} aria-busy={cargando}>

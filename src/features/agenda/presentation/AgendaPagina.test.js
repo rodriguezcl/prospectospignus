@@ -123,6 +123,8 @@ test("agenda: contexto, resultado y asociación opcional sin duplicar prospectos
   assert.match(adelanto, /name="motivo"/);
   assert.doesNotMatch(adelanto, /name="tipo"|name="vendedor_id"|name="titulo"/);
   assert.match(formulario("finalizar", turno), /name="inicio_real"[^>]*value=""/);
+  const vencida = formulario("finalizar", { tipo: "visita", estado: "programada", inicio_previsto:"2020-09-30T18:30:00Z" });
+  assert.match(vencida, /name="fin_real"[^>]*value=""/);
   const enCurso = formulario("finalizar", { estado: "en_curso", inicio_real: "2020-09-30T18:30:10Z" });
   assert.match(enCurso, /Usar la hora actual al guardar/);
   assert.doesNotMatch(enCurso, /type="checkbox"[^>]*checked/);

@@ -3,6 +3,41 @@ import assert from "node:assert/strict";
 import { crearRepositorioRegistros } from "./crearRepositorioRegistros.js";
 import { crearGestionRegistros } from "../application/crearGestionRegistros.js";
 
+function consultaPrueba() {
+  const pasos = [];
+  const cliente = {};
+  for (const nombre of ["from","select","in","eq","order","gte","lt","contains","range"]) {
+    cliente[nombre] = (...args) => {
+      pasos.push([nombre, ...args]);
+      return nombre === "range" ? { data: [], count: 0 } : cliente;
+    };
+  }
+  return { pasos, gestion: crearGestionRegistros(crearRepositorioRegistros(cliente)) };
+}
+
+test("Prospectos combina orígenes y creación en Córdoba antes de paginar", async () => {
+  const { pasos, gestion } = consultaPrueba();
+  await gestion.listar({ pagina: 2, origenes: ["puerta", "referido"], desde: "2026-12-31", hasta:"2026-12-31", autor:"v" });
+  assert.deepEqual(pasos.slice(2), [
+    ["in","origen",["puerta","referido"]],
+    ["gte","creado_en","2026-12-31T03:00:00.000Z"],
+    ["lt","creado_en","2027-01-01T03:00:00.000Z"],
+    ["eq","creado_por","v"], ["order","nombre"], ["order","id"], ["range",40,59],
+  ]);
+});
+
+test("Prospectos admite fechas abiertas, limpia orígenes y rechaza rangos invertidos", async () => {
+  for (const [filtros, esperado] of [
+    [{ desde:"2026-01-01" }, ["gte"]], [{ hasta:"2026-02-28" }, ["lt"]], [{origenes:[]}, []],
+  ]) {
+    const { pasos, gestion } = consultaPrueba();
+    await gestion.listar({ ...filtros, situacion:"visita" });
+    assert.deepEqual(pasos[0], ["from","mis_cargas_054"]);
+    assert.deepEqual(pasos.map(([op])=>op).filter(op=>["gte","lt","in"].includes(op)), esperado);
+  }
+  await assert.rejects(consultaPrueba().gestion.listar({desde:"2026-12-10",hasta:"2026-12-01"}), /anterior/);
+});
+
 test("visita técnica exige responsable y usa el prospecto existente y horario de Córdoba", async () => {
   const llamadas = [];
   const gestion = crearGestionRegistros(crearRepositorioRegistros({

@@ -189,7 +189,7 @@ export function PanelAgente({
             <div className="pendientes-agente">
               {indicadores.filter(k=>filas[k].length>0).map((k) => (
                   <Link key={k}
-                      to={"/recuperacion?grupo=" + k}
+                    to={(llamadas.includes(k) ? "/agenda" : "/recuperacion") + "?grupo=" + k}
                     >
                       <strong
                         className={
@@ -375,7 +375,7 @@ export function PanelAgente({
               )}
             </div>
           )}
-          <small>Actualizado el {mostrarFecha(datos.corte)} · Córdoba</small>
+          {datos.corte && <small>Actualizado el {mostrarFecha(datos.corte)} · Córdoba</small>}
         </>
       )}
     </section>

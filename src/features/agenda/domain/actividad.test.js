@@ -9,6 +9,7 @@ import {
   instanteCordoba,
   estadoVisible,
   validarActividad,
+  visitasPendientesDe,
 } from "./actividad.js";
 import { crearGestionAgenda } from "../application/crearGestionAgenda.js";
 import { combinarAvisos } from "../../../app/configuracion/combinarAvisos.js";
@@ -77,6 +78,36 @@ test("visitas sin finalizar se muestran solo en la fecha del inicio real", () =>
   assert.equal(actividadesDelDia([{ ...filas[0], estado: "realizada",
     fin_real: "2026-10-15T00:15:00-03:00" }], "2026-10-15", hoy).length, 1);
 });
+test("cada visita cerrada se muestra una vez en el día de inicio de Córdoba", () => {
+  const semana = diasVista("2026-12-23", true);
+  for (const tipo of ["visita", "visita_tecnica"]) {
+    for (const estado of ["vendida", "no_vendida"]) {
+      const turno = {
+        id: "v", tipo, version: 1, estado: "programada",
+        inicio_previsto: "2026-12-21T16:00:00Z",
+      };
+      const cierre = {
+        ...turno, version: 2, estado: "realizada", resultado_visita: { estado },
+        inicio_real: "2026-12-23T01:30:00Z", fin_real: "2026-12-25T12:00:00Z",
+      };
+      for (const filas of [[cierre], [turno, cierre], [cierre, turno]]) {
+        const dias = semana.flatMap(d => actividadesDelDia(filas, d).map(a => [d, a.id]));
+        assert.deepEqual(dias, [["2026-12-22", "v"]]);
+      }
+      assert.equal(actividadesDelDia([cierre, {...cierre, id:"otra"}], "2026-12-22").length, 2);
+    }
+  }
+});
+
+test("al registrar una visita realizada ofrece solo los turnos pendientes vinculados", () => {
+  const visita = {id:"a", registro:"r", caso:"c", tipo:"visita", estado:"programada"};
+  const tecnica = {...visita, id:"b", tipo:"visita_tecnica", estado:"en_curso", caso:null};
+  const filas = [visita, tecnica, {...visita, tipo:"llamada"}, {...visita, estado:"realizada"}];
+  assert.deepEqual(visitasPendientesDe(filas, "r", "prospecto"), [visita, tecnica]);
+  assert.deepEqual(visitasPendientesDe(filas, "c", "negociacion"), [visita]);
+  assert.deepEqual(visitasPendientesDe(filas, "otro", "prospecto"), []);
+});
+
 test("el cierre de visita requiere el desglose o el motivo", () => {
   const cierre = {inicio_real: "2020-01-01T10:00Z", fin_real: "2020-01-01T10:30Z"};
   const venta = {...cierre,estado_venta:"vendida",instalado:"Kit",vendido:"Ninguno",comodato:"Central",precio:"0",mensualidad:"95000.10"};
