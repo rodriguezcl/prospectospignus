@@ -375,6 +375,13 @@ test("circuito de venta tras visita previa", async (t) => {
     conVisita.version,
   ]);
   assert.equal(traspaso.r.casos.length, 1);
+  await db.exec("savepoint traslado_admin");
+  await ver("select public.traspaso_053($1,$2,$3,$4,$5)", [
+    registro, conVisita.version, admin, "Seguimiento por administración", traspaso.r,
+  ]);
+  assert.equal((await atencion(registro)).vendedor_id, admin);
+  assert.equal((await ver("select responsable_id from public.oportunidades where id=$1", [caso])).responsable_id, admin);
+  await db.exec("rollback to traslado_admin");
   await ver("select public.traspaso_053($1,$2,$3,$4,$5)", [
     registro,
     conVisita.version,

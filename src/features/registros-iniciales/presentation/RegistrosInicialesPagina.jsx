@@ -708,7 +708,7 @@ export function RegistrosInicialesPagina({
                 onChange={e=>cambiarFiltros({...filtros, pagina:0, autor:"", situacion:e.target.value})}>
                 <option value="">Todos los prospectos</option>
                 <option value="pendiente">Pendientes de asignación</option>
-                <option value="asignado">Asignados a vendedor</option>
+                <option value="asignado">Con responsable comercial</option>
                 <option value="visita">Con visita programada</option>
                 <option value="negociacion">En negociación</option>
                 <option value="venta">Vendidos</option>
@@ -735,9 +735,9 @@ export function RegistrosInicialesPagina({
                   ))}
                 </select>
               </div>
-              {administrador&&<label>Vendedor actual
+              {administrador&&<label>Responsable actual
                 <select className="form-select" value={filtros.atendido} onChange={e=>cambiarFiltros({...filtros,pagina:0,atendido:e.target.value})}>
-                 <option value="">Todos</option><option value="libres">Sin vendedor</option>
+                 <option value="">Todos</option><option value="libres">Sin responsable</option>
                  {catalogos.perfiles.map(p=><option value={p.id} key={p.id}>{p.nombre}</option>)}
                 </select></label>}
               <label>{tituloVisita}

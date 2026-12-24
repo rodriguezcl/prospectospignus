@@ -48,6 +48,35 @@ async function prepararBase(t, hasta = Infinity) {
   return { db, como, admin, a, b, agente, inactivo, registro, otro, caso };
 }
 
+test("056 otro administrador recibe el prospecto y el aviso sin cambiar el rol ni las visitas técnicas", async (t) => {
+  const { db, como, admin, a, registro } = await prepararBase(t);
+  const destino = randomUUID();
+  await db.query("insert into auth.users values($1,$2,$3)", [
+    destino, destino + "@example.invalid",
+    { pignus_autorizado: true, nombre: "Responsable de prueba", rol: "administrador", creado_por: admin },
+  ]);
+  await como(admin);
+  await db.query("select public.guardar_registro_inicial_032($1,0,$2)", [
+    registro, { nombre: "Prueba comercial", origen: "whatsapp" },
+  ]);
+  const equipo = await db.query("select rol from public.equipo_comercial() where id=$1", [destino]);
+  assert.equal(equipo.rows[0].rol, "administrador");
+  const asignacion = await db.query("select public.asignar_prospecto_050($1,1,$2) r", [registro, destino]);
+  assert.equal(asignacion.rows[0].r.vendedor_id, destino);
+  await db.query("select public.agendar_visita_tecnica_047($1,$2,$3,$4)", [
+    randomUUID(), registro, a, { inicio_previsto: "2099-05-03T15:00Z" },
+  ]);
+  const avisos = async () => (await db.query(
+    "select mensaje from public.avisos_prospectos where registro_id=$1 and asignado and leida_en is null", [registro],
+  )).rows;
+  assert.deepEqual(await avisos(), []);
+  await como(destino);
+  assert.match((await avisos())[0].mensaje, /PRUEBA COMERCIAL/);
+  const ficha = (await db.query("select public.atencion_prospecto_039($1) r", [registro])).rows[0].r;
+  assert.equal(ficha.vendedor_id, destino);
+  assert.equal(ficha.visitas[0].vendedor_id, a);
+});
+
 test("050 asignación exclusiva, aviso y gestión de visitas con responsables distintos", async (t) => {
   const { db, como, admin, a, b, agente, inactivo, registro } = await prepararBase(t);
   const resumen = async () => (await db.query(
@@ -70,8 +99,14 @@ test("050 asignación exclusiva, aviso y gestión de visitas con responsables di
   assert.equal(await resumen(), undefined);
   await como(admin);
   assert.deepEqual((await resumen()).estados_visita, ["sin_visita"]);
-  for (const destino of [agente, admin, inactivo])
+  for (const destino of [agente, inactivo])
     await assert.rejects(asignar(destino), /COMERCIAL_DESTINO/);
+  await db.exec("begin");
+  assert.equal((await asignar(admin)).rows[0].r.vendedor_id, admin);
+  assert.equal((await asignar(admin)).rows[0].r.version, 2);
+  assert.equal((await avisos()).length, 1);
+  await assert.rejects(asignar(a, 2), /PROSPECTO_OCUPADO/);
+  await db.exec("rollback");
   await assert.rejects(asignar(a, 0), /COMERCIAL_CONFLICTO/);
   assert.equal((await asignar(a)).rows[0].r.vendedor_id, a);
   assert.equal((await asignar(a)).rows[0].r.version, 2);

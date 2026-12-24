@@ -70,10 +70,10 @@ test("el listado diferencia la última visita de la atención vigente y no dupli
   assert.doesNotMatch(mostrar(tomada), /Última visita por Ana/);
 });
 test("solo administración puede asignar un prospecto libre desde Atención", () => {
-  assert.match(dibujar(pendiente, admin, "Prueba"), /Asignar vendedor a Prueba/);
-  assert.doesNotMatch(dibujar(pendiente, vendedor, "Prueba"), /Asignar vendedor/);
-  assert.doesNotMatch(dibujar(tomada, admin, "Prueba"), /Asignar vendedor/);
-  assert.doesNotMatch(dibujar(pendiente, admin), /Asignar vendedor/);
+  assert.match(dibujar(pendiente, admin, "Prueba"), /Asignar responsable a Prueba/);
+  assert.doesNotMatch(dibujar(pendiente, vendedor, "Prueba"), /Asignar responsable/);
+  assert.doesNotMatch(dibujar(tomada, admin, "Prueba"), /Asignar responsable/);
+  assert.doesNotMatch(dibujar(pendiente, admin), /Asignar responsable/);
 });
 test("disponibles se toman antes de cotizar; solo titular y administración liberan", () => {
   assert.match(dibujar(pendiente, vendedor), /Tomar prospecto/);

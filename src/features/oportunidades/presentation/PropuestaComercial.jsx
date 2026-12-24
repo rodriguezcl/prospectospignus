@@ -1,4 +1,5 @@
 import { PanelContextual } from "../../../shared/ui/PanelContextual.jsx";
+import { puedeRecibirPrimeraOferta } from "../domain/circuito.js";
 import { resumenPago } from "../../../shared/ui/resumenPago.js";
 import { mostrarFecha } from "../domain/circuito.js";
 import { prepararPresupuesto } from "./presupuestoPdf.js";
@@ -1626,7 +1627,7 @@ export function PropuestaComercial({
                     </p>
                   ) : (
                     <label className="d-block mb-3">
-                      Vendedor responsable del seguimiento
+                      Responsable del seguimiento
                       <select
                         className="form-select"
                         value={responsableSeguimiento}
@@ -1635,14 +1636,9 @@ export function PropuestaComercial({
                           confirmarOfrecida(false);
                         }}
                       >
-                        <option value="">Seleccioná un vendedor…</option>
+                        <option value="">Seleccioná un responsable…</option>
                         {equipo
-                          .filter(
-                            (p) =>
-                              p.rol === "vendedor" &&
-                              (!oportunidad.atencion?.vendedor_id ||
-                                p.id === oportunidad.atencion.vendedor_id),
-                          )
+                          .filter(p => puedeRecibirPrimeraOferta(p, oportunidad.atencion))
                           .map((p) => (
                             <option key={p.id} value={p.id}>
                               {p.nombre}

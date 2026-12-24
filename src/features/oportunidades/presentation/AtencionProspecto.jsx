@@ -2,6 +2,7 @@ import { useId, useRef, useState } from "react";
 import { AccionListado } from "../../../shared/ui/AccionListado.jsx";
 import { Modal } from "../../../shared/ui/Modal.jsx";
 import { RegistrarContacto } from "./RegistrarContacto.jsx";
+import { esResponsableComercial } from "../domain/circuito.js";
 export function AtencionProspecto({
   atencion,
   compacta = false,
@@ -26,7 +27,7 @@ export function AtencionProspecto({
   const estado = atencion.vendedor_id
     ? `En atención por ${atencion.vendedor_nombre}${mio ? " (vos)" : ""}`
     : visitas.length
-      ? "Sin vendedor comercial"
+      ? "Sin responsable comercial"
       : "Disponible para contactar";
   async function abrirAsignacion() {
     ocupar(true);
@@ -40,12 +41,12 @@ export function AtencionProspecto({
       ]);
       prever(resumen);
       const activos = equipo.filter(
-        (p) => p.rol === "vendedor" && p.id !== atencion.vendedor_id,
+        (p) => esResponsableComercial(p) && p.id !== atencion.vendedor_id,
       );
       mostrarVendedores(
         activos.sort((a, b) => a.nombre.localeCompare(b.nombre, "es")),
       );
-      if (!activos.length) fallar("No hay vendedores activos para asignar.");
+      if (!activos.length) fallar("No hay responsables activos disponibles.");
     } catch (e) {
       fallar(e.message);
     } finally {
@@ -111,7 +112,7 @@ export function AtencionProspecto({
           {compacta ? atencion.vendedor_nombre + (mio ? " (vos)" : "") : estado}
         </button>
       ) : (
-        <p className="mb-0 small">{compacta ? atencion.vendedor_id ? atencion.vendedor_nombre : visitas.length ? "Sin vendedor" : "Disponible" : estado}</p>
+        <p className="mb-0 small">{compacta ? atencion.vendedor_id ? atencion.vendedor_nombre : visitas.length ? "Sin responsable" : "Disponible" : estado}</p>
       )}
       {ultimaVisita?.responsable_ultima_visita && (
         <small className="w-100">
@@ -132,7 +133,7 @@ export function AtencionProspecto({
         nombreProspecto && (
           <AccionListado
             texto="Asignar"
-            etiqueta={`Asignar vendedor a ${nombreProspecto}`}
+            etiqueta={`Asignar responsable a ${nombreProspecto}`}
             aria-haspopup="dialog"
             className="btn-outline-primary"
             disabled={ocupado}
@@ -165,7 +166,7 @@ export function AtencionProspecto({
       {vendedores && (
         <Modal
           titulo={
-            atencion.vendedor_id ? "Cambiar responsable" : "Asignar vendedor"
+            atencion.vendedor_id ? "Cambiar responsable" : "Asignar responsable"
           }
           ocupado={ocupado}
           error={error}
@@ -176,7 +177,7 @@ export function AtencionProspecto({
         >
           <form onSubmit={asignar}>
             <p>
-              El vendedor recibirá un aviso para contactar a{" "}
+              La persona asignada recibirá un aviso para contactar a{" "}
               <strong>{nombreProspecto}</strong>.
             </p>
             {visitas.length > 0 && (
@@ -224,7 +225,7 @@ export function AtencionProspecto({
               </>
             )}
             <label className="w-100">
-              Vendedor responsable
+              Responsable comercial
               <select
                 name="vendedor"
                 className="form-select"
@@ -234,11 +235,11 @@ export function AtencionProspecto({
                 <option value="">
                   {ocupado && !vendedores.length
                     ? "Cargando…"
-                    : "Seleccioná un vendedor"}
+                    : "Seleccioná un responsable"}
                 </option>
                 {vendedores.map((v) => (
                   <option key={v.id} value={v.id}>
-                    {v.nombre}
+                    {v.nombre} · {v.rol === "administrador" ? "Administrador" : "Vendedor"}
                   </option>
                 ))}
               </select>

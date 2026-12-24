@@ -2,11 +2,30 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   accionesPermitidas,
+  esResponsableComercial,
+  puedeRecibirPrimeraOferta,
   validarOperacion,
   fechaCordoba,
 } from "./circuito.js";
 import { agruparRecuperaciones } from "./recuperacion.js";
 import { validarInteres } from "./interesComercial.js";
+
+test("un administrador asignado puede continuar su prospecto al ofrecer", () => {
+  const equipo = [
+    { id: "a", rol: "administrador" },
+    { id: "v", rol: "vendedor" },
+    { id: "g", rol: "agente" },
+    { id: "i", rol: "administrador", activo: false },
+    { id: "d", rol: "vendedor", lote_demostracion: "demo" },
+  ];
+  assert.deepEqual(equipo.filter(esResponsableComercial).map(p => p.id), ["a", "v"]);
+  const opciones = vendedor_id => equipo.filter(p =>
+    puedeRecibirPrimeraOferta(p, { vendedor_id })).map(p => p.id);
+  assert.deepEqual(opciones("a"), ["a"]);
+  assert.deepEqual(opciones("v"), ["v"]);
+  assert.deepEqual(opciones(null), ["v"]);
+  assert.deepEqual(opciones("i"), []);
+});
 
 test("recuperaciones separa pendientes propios, cola y cierres por hora de Córdoba",()=>{
  const ahora=Date.parse("2026-12-22T01:00:00Z");

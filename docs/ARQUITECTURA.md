@@ -408,3 +408,9 @@ Las pruebas de integración están en `supabase/tests/circuito-vendedor.test.js`
 Aplicar `202612230055_visitas_en_prospectos.sql` después de 054 y antes de publicar el frontend. La vista `prospectos_visitas_055` respeta las políticas de lectura de Prospectos y devuelve una fila por contacto. Administración ve todo el equipo, cada vendedor ve sus propias visitas y los agentes ven el resumen de sus cargas. El resumen no incluye horarios, notas, motivos ni importes.
 
 La atención comercial vigente y el responsable de la última visita realizada se filtran por separado. El resumen reúne visitas comerciales y técnicas vinculadas al registro o a una oportunidad. El último cierre se determina por la hora real de fin y su resultado explícito. Una visita pendiente puede coexistir con ese cierre. Una cancelación se muestra cuando solo hay visitas canceladas. La consulta no modifica reservas, actividades ni ventas históricas.
+
+## Responsables comerciales (056)
+
+Aplicar `202612240056_responsables_prospectos.sql` antes de publicar el selector. Administración puede asignar o transferir la atención comercial a vendedores y administradores activos del equipo. La asignación conserva la exclusividad y genera un aviso al destinatario. Una visita técnica a cargo de un administrador sigue sin reservarle automáticamente el prospecto.
+
+Un administrador puede quedar a cargo de la primera oferta si ya tiene asignada la atención. Para los contactos libres se mantiene la elección de un vendedor al ofrecer. La recuperación comercial sigue a cargo de agentes disponibles.

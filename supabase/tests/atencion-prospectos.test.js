@@ -473,6 +473,12 @@ test("atención exclusiva: avisos por agente, toma, conflictos, liberación y pr
         ).rows.length,
         0,
       );
+      await db.exec("begin");
+      await db.query("select public.asignar_prospecto_050($1,1,$2)", [contactoAdmin, admin]);
+      await guardarOferta({ responsable_seguimiento_id: admin });
+      assert.equal((await consultarCaso()).responsable_id, admin);
+      assert.equal((await consultarReserva()).vendedor_id, admin);
+      await db.exec("rollback");
       await guardarOferta({ responsable_seguimiento_id: a });
       await guardarOferta({ responsable_seguimiento_id: a });
       assert.equal((await consultarCaso()).responsable_id, a);

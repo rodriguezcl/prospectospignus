@@ -5,7 +5,7 @@ import { ordenarAlfabeticamente } from "../../../shared/ui/ordenAlfabetico.js";
 import { useEffect, useState } from "react";
 import { propuestaVencida, vencimientoPropuesta } from "../domain/vigencia.js";
 import { monedaArgentina } from "../../../shared/ui/importe.js";
-import { acciones, fechaCordoba } from "../domain/circuito.js";
+import { acciones, esResponsableComercial, fechaCordoba } from "../domain/circuito.js";
 import { serviciosInteres } from "../domain/interesComercial.js";
 import { subcategorias } from "../domain/alternativas.js";
 
@@ -464,7 +464,7 @@ export function FormularioOportunidad({
                 .filter((p) =>
                   recuperacion
                     ? p.rol === "agente" && p.disponible
-                    : p.rol === "vendedor",
+                    : esResponsableComercial(p),
                 )
                 .map((p) => [p.id, p.nombre])}
             />

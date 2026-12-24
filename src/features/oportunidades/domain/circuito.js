@@ -23,6 +23,19 @@ export const acciones = {
   reactivar: "Reactivar oportunidad perdida",
   corregir_perdida: "Corregir pérdida cargada por error (mismo ciclo)",
 };
+// equipo_comercial ya excluye cuentas inactivas y de demostración.
+export function esResponsableComercial(persona) {
+  return persona.activo !== false && !persona.lote_demostracion &&
+    (persona.rol === "vendedor" || persona.rol === "administrador");
+}
+
+export function puedeRecibirPrimeraOferta(persona, atencion) {
+  if (!esResponsableComercial(persona)) return false;
+  return atencion?.vendedor_id
+    ? persona.id === atencion.vendedor_id
+    : persona.rol === "vendedor";
+}
+
 export function puedeAtender(atencion, perfil) {
   return Boolean(
     perfil.rol === "administrador" ||
