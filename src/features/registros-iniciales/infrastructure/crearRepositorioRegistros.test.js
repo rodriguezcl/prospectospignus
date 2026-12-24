@@ -6,7 +6,7 @@ import { crearGestionRegistros } from "../application/crearGestionRegistros.js";
 function consultaPrueba() {
   const pasos = [];
   const cliente = {};
-  for (const nombre of ["from","select","in","eq","order","gte","lt","contains","range"]) {
+  for (const nombre of ["from","select","in","is","eq","order","gte","lt","contains","range"]) {
     cliente[nombre] = (...args) => {
       pasos.push([nombre, ...args]);
       return nombre === "range" ? { data: [], count: 0 } : cliente;
@@ -32,10 +32,23 @@ test("Prospectos admite fechas abiertas, limpia orígenes y rechaza rangos inver
   ]) {
     const { pasos, gestion } = consultaPrueba();
     await gestion.listar({ ...filtros, situacion:"visita" });
-    assert.deepEqual(pasos[0], ["from","mis_cargas_054"]);
+    assert.deepEqual(pasos[0], ["from","prospectos_visitas_055"]);
+    assert.deepEqual(pasos[2], ["contains", "situaciones", ["visita"]]);
     assert.deepEqual(pasos.map(([op])=>op).filter(op=>["gte","lt","in"].includes(op)), esperado);
   }
   await assert.rejects(consultaPrueba().gestion.listar({desde:"2026-12-10",hasta:"2026-12-01"}), /anterior/);
+});
+
+test("el cierre de visita se filtra independientemente de la reserva actual antes de paginar", async () => {
+  const { pasos, gestion } = consultaPrueba();
+  await gestion.listar({ pagina: 1, atendido: "libres", responsableVisita: "b", visita: "no_vendida" });
+  assert.match(pasos[1][1], /estados_visita,responsable_ultima_visita_id,responsable_ultima_visita/);
+  assert.deepEqual(pasos.slice(2), [
+    ["contains", "estados_visita", ["no_vendida"]],
+    ["eq", "responsable_ultima_visita_id", "b"],
+    ["is", "atendido_por", null],
+    ["order", "nombre"], ["order", "id"], ["range", 20, 39],
+  ]);
 });
 
 test("visita técnica exige responsable y usa el prospecto existente y horario de Córdoba", async () => {

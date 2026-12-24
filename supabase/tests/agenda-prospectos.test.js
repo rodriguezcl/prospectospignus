@@ -50,6 +50,10 @@ async function prepararBase(t, hasta = Infinity) {
 
 test("050 asignación exclusiva, aviso y gestión de visitas con responsables distintos", async (t) => {
   const { db, como, admin, a, b, agente, inactivo, registro } = await prepararBase(t);
+  const resumen = async () => (await db.query(
+    `select atendido_por,estados_visita,responsable_ultima_visita_id,responsable_ultima_visita
+       from public.prospectos_visitas_055 where id=$1`, [registro],
+  )).rows[0];
   const asignar = (id, version = 1) =>
     db.query("select public.asignar_prospecto_050($1,$2,$3) r", [registro, version, id]);
   const avisos = async () => (await db.query(
@@ -63,7 +67,9 @@ test("050 asignación exclusiva, aviso y gestión de visitas con responsables di
     await como(actor);
     await assert.rejects(asignar(b), /COMERCIAL_ACCESO/);
   }
+  assert.equal(await resumen(), undefined);
   await como(admin);
+  assert.deepEqual((await resumen()).estados_visita, ["sin_visita"]);
   for (const destino of [agente, admin, inactivo])
     await assert.rejects(asignar(destino), /COMERCIAL_DESTINO/);
   await assert.rejects(asignar(a, 0), /COMERCIAL_CONFLICTO/);
@@ -83,6 +89,7 @@ test("050 asignación exclusiva, aviso y gestión de visitas con responsables di
   const gestionar = (version, accion, datos, op = randomUUID(), id = visita) =>
     db.query("select public.gestionar_actividad_040($1,$2,$3,$4,$5)", [id, version, op, accion, datos]);
   const adelanto = { inicio_previsto: "2099-05-02T22:00Z", motivo: "Pedido del cliente" };
+  assert.deepEqual((await resumen()).estados_visita, ["programada"]);
   const cierre = { inicio_real: "2020-05-01T01:00Z", fin_real: "2020-05-01T02:00Z",
     estado_venta: "no_vendida", motivo_no_venta: "Lo va a pensar" };
   await como(b);
@@ -105,6 +112,10 @@ test("050 asignación exclusiva, aviso y gestión de visitas con responsables di
   await como(admin);
   await assert.rejects(gestionar(2, "finalizar", { ...cierre, fin_real: adelanto.inicio_previsto }), /AGENDA_FECHA/);
   await gestionar(2, "finalizar", cierre);
+  assert.deepEqual(await resumen(), {
+    atendido_por: a, estados_visita: ["realizada", "no_vendida"],
+    responsable_ultima_visita_id: b, responsable_ultima_visita: ("vendedor" + b).toUpperCase(),
+  });
   const fila = (await db.query("select * from public.actividades_agenda where id=$1", [visita])).rows[0];
   assert.equal(fila.estado, "realizada");
   assert.equal(fila.vendedor_id, b);
@@ -112,7 +123,12 @@ test("050 asignación exclusiva, aviso y gestión de visitas con responsables di
   assert.equal((await db.query("select public.atencion_prospecto_039($1) r", [registro])).rows[0].r.vendedor_id, a);
   assert.equal((await db.query("select id from public.eventos_agenda where actividad_id=$1 and actor_id=$2", [visita, admin])).rows.length, 3);
   await db.query("select public.tomar_prospecto_039($1,2,true)", [registro]);
+  assert.equal((await resumen()).atendido_por, null);
+  assert.equal((await resumen()).responsable_ultima_visita_id, b);
+  await como(agente);
+  assert.deepEqual((await resumen()).estados_visita, ["realizada", "no_vendida"]);
   await como(a);
+  assert.deepEqual((await resumen()).estados_visita, ["sin_visita"]);
   assert.equal((await avisos()).length, 0);
   const reunion = randomUUID();
   await gestionar(0, "crear", { tipo: "reunion", titulo: "Reunión interna", inicio_previsto: "2099-05-03T15:00Z" }, randomUUID(), reunion);
@@ -126,9 +142,11 @@ test("050 asignación exclusiva, aviso y gestión de visitas con responsables di
   }, randomUUID(), comercial);
   await como(admin);
   await gestionar(1, "adelantar", adelanto, randomUUID(), comercial);
+  assert.deepEqual((await resumen()).estados_visita, ["programada", "realizada", "no_vendida"]);
   await como(a);
   await gestionar(2, "iniciar", {}, randomUUID(), comercial);
   await como(admin);
+  assert.deepEqual((await resumen()).estados_visita, ["en_curso", "realizada", "no_vendida"]);
   await gestionar(3, "finalizar", {
     fin_real: (await db.query("select now()::text fin")).rows[0].fin,
     estado_venta: "no_vendida", motivo_no_venta: "Prefiere esperar",
@@ -137,7 +155,35 @@ test("050 asignación exclusiva, aviso y gestión de visitas con responsables di
   assert.equal(realizada.estado, "realizada");
   assert.equal(realizada.vendedor_id, a);
   assert.equal(realizada.registro_id, registro);
+  assert.equal((await resumen()).responsable_ultima_visita_id, a);
   assert.equal((await db.query("select public.atencion_prospecto_039($1) r", [registro])).rows[0].r.vendedor_id, a);
+});
+
+test("055 cancelaciones, visitas históricas y alcance de las cargas del agente", async (t) => {
+  const { db, como, admin, a, b, agente, registro } = await prepararBase(t);
+  await como(admin);
+  await db.query("select public.guardar_registro_inicial_032($1,0,$2)", [
+    registro, { nombre: "Contacto histórico", origen: "whatsapp" },
+  ]);
+  const consultar = async () => (await db.query(
+    "select estados_visita, responsable_ultima_visita_id from public.prospectos_visitas_055 where id=$1", [registro],
+  )).rows[0];
+  const actividad = async (estado, persona, dia) => {
+    await db.exec("reset role");
+    await db.query(`insert into public.actividades_agenda
+      (id,registro_id,vendedor_id,origen,tipo,titulo,estado,inicio_previsto,inicio_real,fin_real,resultado,creado_por)
+      values ($1,$2,$3,'manual','visita','Visita comercial',$4,$5,$6,$7,'Texto antiguo sin clasificación',$3)`,
+      [randomUUID(), registro, persona, estado, dia+"T10:00Z",
+        estado === "realizada" ? dia+"T10:00Z" : null, estado === "realizada" ? dia+"T11:00Z" : null]);
+    await como(admin);
+  };
+  await actividad("cancelada", a, "2020-12-12");
+  assert.deepEqual(await consultar(), { estados_visita: ["cancelada"], responsable_ultima_visita_id: null });
+  await actividad("realizada", b, "2020-12-10");
+  await actividad("realizada", a, "2020-12-09");
+  assert.deepEqual(await consultar(), { estados_visita: ["realizada", "sin_resultado"], responsable_ultima_visita_id: b });
+  await como(agente);
+  assert.deepEqual(await consultar(), { estados_visita: null, responsable_ultima_visita_id: null });
 });
 
 test("051 fechas sin arrastre y venta sin cotización visible una vez en Ventas e Informes", async (t) => {

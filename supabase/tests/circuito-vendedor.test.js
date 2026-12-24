@@ -247,6 +247,13 @@ test("circuito de venta tras visita previa", async (t) => {
   assert.equal((await atencion(registro)).visitas[0].oportunidad_id, caso);
   await cerrar();
   await finalizar(final, 2);
+  const visitaEnProspectos = (await db.query(
+    `select estados_visita,responsable_ultima_visita_id from public.prospectos_visitas_055
+     where id=$1 and estados_visita @> array['vendida']`, [registro],
+  )).rows;
+  assert.deepEqual(visitaEnProspectos, [
+    { estados_visita: ["realizada", "vendida"], responsable_ultima_visita_id: a },
+  ]);
   assert.equal((await ventas()).length, 1);
   assert.equal(
     (

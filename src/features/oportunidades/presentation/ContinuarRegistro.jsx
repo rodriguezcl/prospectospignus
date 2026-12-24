@@ -63,6 +63,7 @@ export function ContinuarRegistro({ registro, gestion, perfil, presentar }) {
           atencion: (
             <AtencionProspecto
               compacta={Boolean(presentar)}
+              ultimaVisita={presentar ? registro : null}
               nombreProspecto={registro.nombre}
               atencion={contexto.atencion}
               perfil={perfil}

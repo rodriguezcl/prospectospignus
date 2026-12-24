@@ -15,8 +15,36 @@ import { IconoAccion } from "../../../shared/ui/IconoAccion.jsx";
 import { VisitaInicial } from "./VisitaInicial.jsx";
 import { VisitaTecnica } from "./VisitaTecnica.jsx";
 
-const adicionales = { origenes: [], desde: "", hasta: "", autor: "", atendido: "", situacion: "" };
+const adicionales = { origenes: [], desde: "", hasta: "", autor: "", atendido: "", situacion: "", visita: "", responsableVisita: "" };
 const sinFiltros = { pagina: 0, busqueda: "", ubicacion_comercial: "", ...adicionales };
+
+const estadosVisita = {
+  sin_visita: "Sin agendar",
+  programada: "Programada",
+  en_curso: "En curso",
+  realizada: "Realizada",
+  vendida: "Vendida",
+  no_vendida: "No vendida",
+  sin_resultado: "Sin resultado registrado",
+  cancelada: "Cancelada",
+};
+const resultadosVisita = ["vendida", "no_vendida", "sin_resultado"];
+const etiquetaVisita = estado =>
+  (resultadosVisita.includes(estado) ? "Última realizada · " : "") + estadosVisita[estado];
+
+function ResumenVisita({ estados }) {
+  if (!estados) return <span title="Seguimiento disponible en tus propias cargas">—</span>;
+  const pendiente = estados.filter(e => e === "programada" || e === "en_curso");
+  const resultado = estados.find(e => resultadosVisita.includes(e));
+  return <div className="small">
+    {pendiente.length > 0 && <div>{pendiente.map(e => estadosVisita[e]).join(" · ")}</div>}
+    {resultado ? (
+      <div className={resultado === "vendida" ? "text-success-emphasis fw-semibold" : ""}>
+        {pendiente.length ? "Última realizada" : "Realizada"} · {estadosVisita[resultado]}
+      </div>
+    ) : !pendiente.length && estadosVisita[estados[0]]}
+  </div>;
+}
 
 function FiltroOrigen({ opciones, valor, aplicar }) {
   const [seleccion, elegir] = useState(null);
@@ -70,6 +98,7 @@ export function RegistrosInicialesPagina({
   const nuevo = parametros.get("nuevo") === "1";
   const administrador = perfil?.rol === "administrador";
   const vendedor = perfil?.rol === "vendedor";
+  const tituloVisita = vendedor ? "Mis visitas" : administrador ? "Visitas" : "Visitas de mis cargas";
   const contacto = parametros.get("contacto");
   const agendar = administrador && parametros.get("agendar") === "1";
   const retorno = { ...(contacto && { contacto }), ...(agendar && { agendar: "1" }) };
@@ -282,6 +311,9 @@ export function RegistrosInicialesPagina({
     </>;
     return <>
       <td data-label="Atención">{atencion || "—"}</td>
+      <td data-label={tituloVisita} className="visitas-prospecto">
+        <ResumenVisita estados={r.estados_visita} />
+      </td>
       <td data-label="Acciones" className="acciones-prospecto">
         {agendar ? tecnica : acciones ? acciones(extras) : <PanelContextual acciones titulo={r.nombre}>{extras}</PanelContextual>}
       </td>
@@ -653,7 +685,7 @@ export function RegistrosInicialesPagina({
               }
             />
             <FiltrosListado limpiar={() => filtrar(adicionales)}
-              activos={[filtros.origenes.length, filtros.desde || filtros.hasta, filtros.autor, filtros.atendido, filtros.situacion].filter(Boolean).length}
+              activos={[filtros.origenes.length, filtros.desde || filtros.hasta, filtros.autor, filtros.atendido, filtros.situacion, filtros.visita, filtros.responsableVisita].filter(Boolean).length}
               busqueda={
               <div>
                 <label htmlFor="buscar-registros" className="visually-hidden">
@@ -703,11 +735,27 @@ export function RegistrosInicialesPagina({
                   ))}
                 </select>
               </div>
-              {administrador&&<label>Atendido por
+              {administrador&&<label>Vendedor actual
                 <select className="form-select" value={filtros.atendido} onChange={e=>cambiarFiltros({...filtros,pagina:0,atendido:e.target.value})}>
                  <option value="">Todos</option><option value="libres">Sin vendedor</option>
                  {catalogos.perfiles.map(p=><option value={p.id} key={p.id}>{p.nombre}</option>)}
                 </select></label>}
+              <label>{tituloVisita}
+                <select className="form-select" value={filtros.visita}
+                  onChange={e => filtrar({ visita: e.target.value })}>
+                  <option value="">Todos los estados</option>
+                  {Object.keys(estadosVisita).map(valor =>
+                    <option key={valor} value={valor}>{etiquetaVisita(valor)}</option>
+                  )}
+                </select>
+              </label>
+              {administrador && <label>Quién hizo la última visita
+                <select className="form-select" value={filtros.responsableVisita}
+                  onChange={e => filtrar({ responsableVisita: e.target.value })}>
+                  <option value="">Todos</option>
+                  {catalogos.perfiles.map(p => <option value={p.id} key={p.id}>{p.nombre}</option>)}
+                </select>
+              </label>}
               <fieldset className="w-100">
                 <legend className="fs-6 fw-semibold mb-1">Fecha de creación del prospecto</legend>
                 <div className="row g-2">
@@ -724,12 +772,14 @@ export function RegistrosInicialesPagina({
                 </div>
               </fieldset>
             </FiltrosListado>
-            {(filtros.origenes.length > 0 || filtros.desde || filtros.hasta) && (
+            {(filtros.origenes.length > 0 || filtros.desde || filtros.hasta || filtros.visita || filtros.responsableVisita) && (
               <p className="small text-muted mb-2">
                 {[
                   catalogos.origenes.filter(o => filtros.origenes.includes(o.codigo)).map(o => o.nombre).join(", "),
                   filtros.desde && "Creado desde el " + filtros.desde.split("-").reverse().join("/"),
                   filtros.hasta && "Hasta el " + filtros.hasta.split("-").reverse().join("/"),
+                  filtros.visita && tituloVisita + " · " + etiquetaVisita(filtros.visita),
+                  filtros.responsableVisita && "Última visita por " + (catalogos.perfiles.find(p => p.id === filtros.responsableVisita)?.nombre || "responsable seleccionado"),
                 ].filter(Boolean).join(" · ")}
               </p>
             )}
@@ -748,6 +798,7 @@ export function RegistrosInicialesPagina({
                       <th scope="col">Prospecto</th>
                       <th scope="col">Ubicación</th>
                       <th scope="col">Atención</th>
+                      <th scope="col">{tituloVisita}</th>
                       <th scope="col" className="text-end">{agendar ? "Visita técnica" : "Acciones"}</th>
                     </tr>
                   </thead>

@@ -57,6 +57,18 @@ const dibujar = (atencion, perfil, nombreProspecto) =>
       actualizada: () => {},
     }),
   );
+test("el listado diferencia la última visita de la atención vigente y no duplica el nombre", () => {
+  const mostrar = (atencion) => renderToStaticMarkup(h(AtencionProspecto, {
+    atencion, perfil: otro, compacta: true,
+    ultimaVisita: { responsable_ultima_visita_id: "a", responsable_ultima_visita: "Ana" },
+  }));
+  assert.match(mostrar(pendiente), /Última visita por Ana/);
+  const ambos = mostrar({ ...tomada, vendedor_id: "c", vendedor_nombre: "Carla" });
+  assert.match(ambos, /Carla/);
+  assert.match(ambos, /Última visita por Ana/);
+  assert.match(mostrar(tomada), /Realizó la última visita/);
+  assert.doesNotMatch(mostrar(tomada), /Última visita por Ana/);
+});
 test("solo administración puede asignar un prospecto libre desde Atención", () => {
   assert.match(dibujar(pendiente, admin, "Prueba"), /Asignar vendedor a Prueba/);
   assert.doesNotMatch(dibujar(pendiente, vendedor, "Prueba"), /Asignar vendedor/);

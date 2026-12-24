@@ -5,6 +5,7 @@ import { RegistrarContacto } from "./RegistrarContacto.jsx";
 export function AtencionProspecto({
   atencion,
   compacta = false,
+  ultimaVisita,
   perfil,
   gestion,
   actualizada,
@@ -111,6 +112,13 @@ export function AtencionProspecto({
         </button>
       ) : (
         <p className="mb-0 small">{compacta ? atencion.vendedor_id ? atencion.vendedor_nombre : visitas.length ? "Sin vendedor" : "Disponible" : estado}</p>
+      )}
+      {ultimaVisita?.responsable_ultima_visita && (
+        <small className="w-100">
+          {ultimaVisita.responsable_ultima_visita_id === atencion.vendedor_id
+            ? "Realizó la última visita"
+            : `Última visita por ${ultimaVisita.responsable_ultima_visita}`}
+        </small>
       )}
       {visitas.length > 0 && (
         <small className="w-100">

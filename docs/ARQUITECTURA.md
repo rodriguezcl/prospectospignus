@@ -402,3 +402,9 @@ El vendedor puede vincular una visita comercial pendiente al ofrecer o al retoma
 El seguimiento comercial programado genera un recordatorio de Agenda para el vendedor. Se reemplazan exclusivamente recordatorios pendientes de ese origen al actualizar la próxima acción. Se conservan las actividades manuales y las que ya comenzaron. Los casos históricos duplicados requieren revisión individual.
 
 Las pruebas de integración están en `supabase/tests/circuito-vendedor.test.js`. El [análisis inicial de supervisión](SUPERVISION-VENTAS.md) distingue la actividad operativa de los resultados por fecha de cierre.
+
+## Visitas en Prospectos (055)
+
+Aplicar `202612230055_visitas_en_prospectos.sql` después de 054 y antes de publicar el frontend. La vista `prospectos_visitas_055` respeta las políticas de lectura de Prospectos y devuelve una fila por contacto. Administración ve todo el equipo, cada vendedor ve sus propias visitas y los agentes ven el resumen de sus cargas. El resumen no incluye horarios, notas, motivos ni importes.
+
+La atención comercial vigente y el responsable de la última visita realizada se filtran por separado. El resumen reúne visitas comerciales y técnicas vinculadas al registro o a una oportunidad. El último cierre se determina por la hora real de fin y su resultado explícito. Una visita pendiente puede coexistir con ese cierre. Una cancelación se muestra cuando solo hay visitas canceladas. La consulta no modifica reservas, actividades ni ventas históricas.

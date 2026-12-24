@@ -2,6 +2,7 @@ import { instanteCordoba } from "../../../shared/domain/fechaCordoba.js";
 
 const campos =
   "id,nombre,telefono,correo,ubicacion,ubicacion_comercial,observaciones,origen,responsable_id,creado_por,creado_en,actualizado_en,version,lote_demostracion";
+const camposListado = campos + ",estados_visita,responsable_ultima_visita_id,responsable_ultima_visita";
 function comprobar(error) {
   if (!error) return;
   const mensajes = {
@@ -133,13 +134,18 @@ export function crearRepositorioRegistros(cliente) {
       desde = "",
       hasta = "",
       autor = "", atendido = "", situacion = "",
+      visita = "", responsableVisita = "",
       ubicacion_comercial = "",
     } = {}) {
       let consulta = cliente
-          .from(situacion ? "mis_cargas_054" : "registros_iniciales")
-        .select(atendido ? campos+",atencion_prospectos!inner(vendedor_id)" : campos, { count: "exact" });
+        .from("prospectos_visitas_055")
+        .select(camposListado, { count: "exact" });
       if (situacion) consulta = consulta.contains("situaciones", [situacion]);
-      if(atendido) consulta=atendido==="libres"?consulta.is("atencion_prospectos.vendedor_id",null):consulta.eq("atencion_prospectos.vendedor_id",atendido);
+      if (visita) consulta = consulta.contains("estados_visita", [visita]);
+      if (responsableVisita) consulta = consulta.eq("responsable_ultima_visita_id", responsableVisita);
+      if (atendido) consulta = atendido === "libres"
+        ? consulta.is("atendido_por", null)
+        : consulta.eq("atendido_por", atendido);
       if (busqueda.trim())
         consulta = consulta.ilike(
           "nombre",
@@ -171,8 +177,8 @@ export function crearRepositorioRegistros(cliente) {
     },
     async obtener(id) {
       const { data, error } = await cliente
-        .from("registros_iniciales")
-        .select(campos)
+        .from("prospectos_visitas_055")
+        .select(camposListado)
         .eq("id", id)
         .maybeSingle();
       comprobar(error);
